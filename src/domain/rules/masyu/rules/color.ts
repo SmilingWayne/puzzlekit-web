@@ -7,7 +7,7 @@ import {
 } from './decisionCollector'
 import { formatMasyuCellKeyLabel, formatMasyuLineLabel } from './shared'
 import {
-  buildMasyuTileParityGraph,
+  getStepTileParityGraph,
   getMasyuLineTileRelation,
   isMasyuTileColor,
   oppositeMasyuTileColor,
@@ -146,8 +146,8 @@ export const createMasyuColorPearlPropagationRule = (): Rule => ({
 export const createMasyuTileColorPropagationRule = (): Rule => ({
   id: 'masyu-tile-color-propagation',
   name: 'Masyu Tile Color Propagation',
-  apply: (puzzle: PuzzleIR): RuleApplication | null => {
-    const parityGraph = buildMasyuTileParityGraph(puzzle)
+  apply: (puzzle, context): RuleApplication | null => {
+    const parityGraph = getStepTileParityGraph(puzzle, context)
     const decidedTileFills = createMasyuTileDecisionCollector(puzzle)
     const affectedTiles = new Set<string>()
     let firstInferredTile: string | null = null

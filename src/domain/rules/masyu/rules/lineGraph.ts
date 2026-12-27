@@ -1,7 +1,7 @@
 import { cellKey, parseLineKey } from '../../../ir/keys'
 import type { CellCoord, LineMark, PuzzleIR } from '../../../ir/types'
 import { getMasyuPearlKeys } from './pearlSelectors'
-import { getMasyuCellLineDegree } from './shared'
+import { getMasyuCellLineDegree, getMasyuGeometry } from './shared'
 
 export type MasyuLineOverlay = ReadonlyMap<string, LineMark>
 
@@ -92,29 +92,34 @@ export const buildMasyuLineUnion = (
     }
   }
 
+  const { segments } = getMasyuGeometry(puzzle)
+  const endpoints = (key: string) => {
+    const segment = segments.get(key)
+    if (segment) return segment
+    const [left, right] = parseLineKey(key)
+    return { start: toCellIndex(...left), end: toCellIndex(...right) }
+  }
   const lineKeys = Object.keys(puzzle.lines).filter(
     (lineKeyValue) =>
       getOverlayLineMark(puzzle, overlay, lineKeyValue) === 'line',
   )
   for (const lineKeyValue of lineKeys) {
-    const [left, right] = parseLineKey(lineKeyValue)
-    union(toCellIndex(left[0], left[1]), toCellIndex(right[0], right[1]))
+    const { start, end } = endpoints(lineKeyValue)
+    union(start, end)
   }
 
-  return { find, lineKeys, toCellIndex }
+  return { find, lineKeys, toCellIndex, endpoints }
 }
 
 export const getMasyuKnownLineComponents = (
   puzzle: PuzzleIR,
   overlay: MasyuLineOverlay = new Map(),
 ): MasyuKnownLineComponent[] => {
-  const { find, lineKeys, toCellIndex } = buildMasyuLineUnion(puzzle, overlay)
+  const { find, lineKeys, endpoints } = buildMasyuLineUnion(puzzle, overlay)
   const components = new Map<number, MasyuKnownLineComponent>()
 
   for (const lineKeyValue of lineKeys) {
-    const [left, right] = parseLineKey(lineKeyValue)
-    const leftIndex = toCellIndex(left[0], left[1])
-    const rightIndex = toCellIndex(right[0], right[1])
+    const { start: leftIndex, end: rightIndex } = endpoints(lineKeyValue)
     const root = find(leftIndex)
     const component = components.get(root) ?? {
       root,

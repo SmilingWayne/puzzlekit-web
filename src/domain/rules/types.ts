@@ -159,7 +159,20 @@ export type StrongInferenceCompletedEvent = {
   producedDiffCount: number
 }
 
+export type MasyuProbeEvent = {
+  solverStepNumber: number
+  ruleId: string
+  candidateIndex: number
+  assumptions: readonly (readonly [string, LineMark])[]
+  budget: number
+  resumedSteps: number
+  executedSteps: number
+  elapsedMs: number
+  outcome: 'contradiction' | 'fixed' | 'exhausted' | 'timeout'
+}
+
 export type SolverObserver = {
+  onMasyuProbe?: (event: MasyuProbeEvent) => void
   onRuleAttemptCompleted?: (event: RuleAttemptEvent) => void
   onStrongInferenceCompleted?: (event: StrongInferenceCompletedEvent) => void
 }

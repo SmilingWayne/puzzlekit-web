@@ -1,5 +1,20 @@
 import { parseLineKey, tileKey } from '../../../ir/keys'
 import type { LineMark, PuzzleIR } from '../../../ir/types'
+import type { RuleRuntimeContext } from '../../types'
+import { getMasyuGeometry } from './shared'
+
+// runNextRule creates a fresh cache for every step, including trial steps.
+export const getStepTileParityGraph = (
+  puzzle: PuzzleIR,
+  context?: RuleRuntimeContext,
+): MasyuTileParityGraph => {
+  const key = 'masyu-tile-parity-graph'
+  const cached = context?.cache.get(key) as MasyuTileParityGraph | undefined
+  if (cached) return cached
+  const graph = buildMasyuTileParityGraph(puzzle)
+  context?.cache.set(key, graph)
+  return graph
+}
 
 export type MasyuTileColor = 'green' | 'yellow'
 export type MasyuTileParity = 0 | 1
@@ -41,6 +56,8 @@ export const getMasyuLineTileRelation = (
   puzzle: PuzzleIR,
   lineKeyValue: string,
 ): { leftTile: string; rightTile: string } | null => {
+  const segment = getMasyuGeometry(puzzle).segments.get(lineKeyValue)
+  if (segment) return segment.tiles
   const [left, right] = parseLineKey(lineKeyValue)
   if (left[0] === right[0] && Math.abs(left[1] - right[1]) === 1) {
     const row = left[0]

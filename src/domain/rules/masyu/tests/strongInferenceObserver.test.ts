@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { cellKey, lineKey, tileKey } from '../../../ir/keys'
 import { createMasyuPuzzle } from '../../../ir/masyu'
-import { runNextRule } from '../../engine'
+import { applyRuleDiffs, runNextRule } from '../../engine'
 import type {
   Rule,
+  MasyuProbeEvent,
   RuleRuntimeContext,
   StrongInferenceCompletedEvent,
 } from '../../types'
@@ -135,9 +136,57 @@ describe('Masyu strong inference observer', () => {
       outcome: 'miss',
       candidateCount: 1,
       probeCount: 2,
-      trialStepCount: 25,
+      trialStepCount: 13,
       producedDiffCount: 0,
     })
+  })
+
+  it('resumes through both budgets and replays one complete contradiction trace', () => {
+    const puzzle = createMasyuPuzzle(5, 5)
+    addPearl(puzzle, 2, 2, 'black')
+    const initial = structuredClone(puzzle)
+    const counter = cellKey(0, 0)
+    const boundary = tileKey(0, 0)
+    const advance: Rule = {
+      id: 'advance',
+      name: 'Advance',
+      apply: (trial, context) => {
+        const n = context!.solverStepNumber
+        const fromFill = trial.cells[counter]?.fill ?? null
+        expect(Number(fromFill)).toBe(n - 1)
+        return {
+          message: String(n),
+          affectedCells: [],
+          diffs: n === 37
+            ? [{ kind: 'tile', tileKey: boundary, fromFill: null, toFill: 'green' }]
+            : [{ kind: 'cell', cellKey: counter, fromFill, toFill: String(n) }],
+        }
+      },
+    }
+    const rule = createBlackPearlStrongInferenceRule(() => [advance], { maxCandidates: 1 })
+    const events: MasyuProbeEvent[] = []
+    const { step } = runNextRule(puzzle, [rule], 9, {
+      observer: {
+        onMasyuProbe: event => {
+          events.push(event)
+          throw new Error('An observer must not interrupt the trial')
+        },
+      },
+    })
+    expect(events.map(e => [e.budget, e.resumedSteps, e.executedSteps, e.outcome])).toEqual([
+      [12, 0, 12, 'exhausted'],
+      [36, 12, 24, 'exhausted'],
+      [100, 36, 1, 'contradiction'],
+    ])
+    expect(step?.message).toContain('after 37 steps')
+    const branch = step!.inferenceDetails!.branches[0]
+    expect(branch.traceSteps).toHaveLength(37)
+    expect(branch.contradiction?.kind).toBe('tile-color')
+    let replay = applyRuleDiffs(puzzle, branch.initialDiffs)
+    for (const trialStep of branch.traceSteps) replay = applyRuleDiffs(replay, trialStep.diffs)
+    expect(replay.cells[counter].fill).toBe('36')
+    expect(replay.tiles[boundary].fill).toBe('green')
+    expect(puzzle).toEqual(initial)
   })
 
   it('reports endpoint and white-pearl hits with formal diff counts', () => {

@@ -165,6 +165,7 @@ CLI options:
 - `--ids <a,b,c>` is repeatable and filters selected manifests.
 - `--max-steps <n>` and `--timeout-ms <n>` set per-puzzle limits.
 - `--telemetry off | summary` controls observer collectors.
+- `--masyu-probes` adds an opt-in `masyu-probes.jsonl` file for Masyu runs. Each record describes one candidate at one budget, including its assumption lines, outcome, and elapsed time. This flag works independently of summary telemetry.
 - `--format text | tsv | both | json` controls generated artifacts; default
   `both` means text plus TSV and never includes JSON.
 - `--out-dir <path>` changes the artifact output directory.

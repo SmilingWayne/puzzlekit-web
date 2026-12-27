@@ -4,6 +4,7 @@ import {
   lineKey,
   parseCellKey,
   parseLineKey,
+  tileKey,
 } from '../../../ir/keys'
 import type { LineMark, PuzzleIR } from '../../../ir/types'
 import type { LineDiff } from '../../types'
@@ -87,30 +88,73 @@ export const getMasyuLineDirectionFromCell = (
   return null
 }
 
+// Geometry is independent of clues and decisions. Bound this cache to one
+// board size so switching puzzles never retains an old board or its marks.
+type Neighbor = { lineKey: string; neighborKey: string }
+type CellGeometry = {
+  key: string
+  neighbors: Partial<Record<MasyuDirection, Neighbor>>
+  incident: string[]
+}
+
+type SegmentGeometry = {
+  start: number
+  end: number
+  tiles: { leftTile: string; rightTile: string }
+}
+
+const buildGeometry = (rows: number, cols: number) => {
+  const cells = new Map<string, CellGeometry>()
+  const segments = new Map<string, SegmentGeometry>()
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const key = cellKey(r, c)
+      const neighbors: CellGeometry['neighbors'] = {}
+      for (const direction of MASYU_DIRECTIONS) {
+        const [dr, dc] = directionOffsets[direction]
+        const nr = r + dr
+        const nc = c + dc
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue
+        const segment = lineKey([r, c], [nr, nc])
+        if (direction === 'E' || direction === 'S') {
+          segments.set(segment, {
+            start: r * cols + c,
+            end: nr * cols + nc,
+            tiles: { leftTile: tileKey(nr, nc), rightTile: tileKey(r + 1, c + 1) },
+          })
+        }
+        neighbors[direction] = {
+          lineKey: segment,
+          neighborKey: cellKey(nr, nc),
+        }
+      }
+      cells.set(key, { key, neighbors, incident: getCellLineKeys(r, c, rows, cols) })
+    }
+  }
+  return { rows, cols, cells, segments }
+}
+
+let geometry: ReturnType<typeof buildGeometry> | undefined
+
+export const getMasyuGeometry = ({ rows, cols }: PuzzleIR) => {
+  if (!geometry || geometry.rows !== rows || geometry.cols !== cols) {
+    geometry = buildGeometry(rows, cols)
+  }
+  return geometry
+}
+
 export const getMasyuDirectionalLine = (
   puzzle: PuzzleIR,
   originKey: string,
   direction: MasyuDirection,
 ): MasyuDirectionalLine | null => {
-  const [row, col] = parseCellKey(originKey)
-  const [rowDelta, colDelta] = directionOffsets[direction]
-  const neighborRow = row + rowDelta
-  const neighborCol = col + colDelta
-  if (
-    neighborRow < 0 ||
-    neighborRow >= puzzle.rows ||
-    neighborCol < 0 ||
-    neighborCol >= puzzle.cols
-  ) {
-    return null
-  }
-  const neighborKey = cellKey(neighborRow, neighborCol)
-  const lineKeyValue = lineKey([row, col], [neighborRow, neighborCol])
+  const neighbor = getMasyuGeometry(puzzle).cells.get(originKey)?.neighbors[direction]
+  if (!neighbor) return null
   return {
     direction,
-    lineKey: lineKeyValue,
-    mark: puzzle.lines[lineKeyValue]?.mark ?? 'unknown',
-    neighborKey,
+    lineKey: neighbor.lineKey,
+    mark: puzzle.lines[neighbor.lineKey]?.mark ?? 'unknown',
+    neighborKey: neighbor.neighborKey,
   }
 }
 
@@ -200,8 +244,8 @@ export const getMasyuCellLineDegree = (
   key: string,
   decisions: ReadonlyMap<string, LineMark> = new Map(),
 ): number => {
-  const [row, col] = parseCellKey(key)
-  return getCellLineKeys(row, col, puzzle.rows, puzzle.cols).filter(
+  const incident = getMasyuGeometry(puzzle).cells.get(key)?.incident ?? []
+  return incident.filter(
     (lineKeyValue) =>
       (decisions.get(lineKeyValue) ??
         puzzle.lines[lineKeyValue]?.mark ??

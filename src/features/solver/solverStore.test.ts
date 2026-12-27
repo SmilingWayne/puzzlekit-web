@@ -5,7 +5,8 @@ import { buildTraceStatsView, rebuildTraceStatsCache } from '../../domain/diffic
 import { semanticEquals } from '../../domain/ir/normalize'
 import { createSlitherPuzzle } from '../../domain/ir/slither'
 import type { EdgeMark, LineMark, PuzzleIR } from '../../domain/ir/types'
-import { buildPuzzleFromSteps } from '../../domain/rules/engine'
+import { createMasyuCutParityRule } from '../../domain/rules/masyu/rules/cutParity'
+import { buildPuzzleFromSteps, runNextRule } from '../../domain/rules/engine'
 import {
   DEFAULT_SOLVE_CHUNK_SIZE,
   DEFAULT_MASYU_SAMPLE_URL,
@@ -759,6 +760,32 @@ describe('solver store cell color replay', () => {
     expect(useSolverStore.getState().highlightedColorCells).toEqual([colorCell])
 
     useSolverStore.setState((prev) => ({ ...prev, nextStep: originalNextStep }))
+  })
+
+  it('replays a cut with its boundary highlights and no tile fills', () => {
+    const puzzle = createMasyuPuzzle(5, 5)
+    const crossing = lineKey([1, 2], [2, 2])
+    const opening = lineKey([2, 2], [3, 2])
+    puzzle.lines[crossing].mark = 'line'
+    puzzle.lines[lineKey([2, 1], [2, 2])].mark = 'blank'
+    puzzle.lines[lineKey([2, 2], [2, 3])].mark = 'blank'
+    const { step } = runNextRule(puzzle, [createMasyuCutParityRule()], 1)
+    if (!step) throw new Error('Expected a parity deduction')
+    useSolverStore.setState({
+      initialPuzzle: puzzle,
+      currentPuzzle: puzzle,
+      steps: [step],
+      pointer: 0,
+    })
+    useSolverStore.getState().goToStep(1)
+    const state = useSolverStore.getState()
+    expect(state.highlightedColorTiles).toHaveLength(4)
+    expect(state.highlightedLines).toEqual([opening, crossing])
+    expect(state.currentPuzzle.lines[opening].mark).toBe('line')
+    expect(state.currentPuzzle.tiles).toEqual(puzzle.tiles)
+    state.prevStep()
+    expect(useSolverStore.getState().highlightedColorTiles).toEqual([])
+    expect(useSolverStore.getState().currentPuzzle.lines[opening].mark).toBe('unknown')
   })
 
   it('replays tile fill diffs and tracks highlightedColorTiles', () => {

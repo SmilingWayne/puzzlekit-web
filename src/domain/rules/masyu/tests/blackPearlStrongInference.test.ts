@@ -147,7 +147,7 @@ describe('Masyu black pearl strong inference', () => {
     expect(attempts).toBe(1)
   })
 
-  it('retries a budget-limited trial at the next budget', () => {
+  it('resumes a budget-limited trial at the next budget', () => {
     const puzzle = createMasyuPuzzle(5, 5)
     addPearl(puzzle, 2, 2, 'black')
     const targetCell = cellKey(0, 0)
@@ -179,7 +179,7 @@ describe('Masyu black pearl strong inference', () => {
     ).apply(puzzle)
 
     expect(result).toBeNull()
-    expect(attempts).toBe(25)
+    expect(attempts).toBe(13)
   })
 
   it('returns null when the trial budget times out', () => {

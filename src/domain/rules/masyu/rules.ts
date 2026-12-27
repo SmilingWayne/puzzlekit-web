@@ -12,6 +12,7 @@ import {
   createMasyuTileColorPropagationRule,
 } from './rules/color'
 import { createMasyuTileConnectivityCutColoringRule } from './rules/connectivity'
+import { createMasyuCutParityRule } from './rules/cutParity'
 import { createCellExitCompletionRule } from './rules/completion'
 import { createLineComponentEndpointStrongInferenceRule } from './rules/lineComponentEndpointStrongInference'
 import {
@@ -47,6 +48,7 @@ export const deterministicMasyuRules: Rule[] = [
   createWhitePearlCandidatePruningRule(),
   createAdjacentWhitePearlsLookaheadRule(),
   createCellExitCompletionRule(),
+  createMasyuCutParityRule(),
 ]
 
 export const masyuRules: Rule[] = [
