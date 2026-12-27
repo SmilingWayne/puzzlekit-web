@@ -45,6 +45,16 @@ Implemented rule areas include:
 
 Default expectation: deterministic rules run first, then bounded strong-inference rules reuse the deterministic rule list for local propagation.
 
+### Measuring strong inference
+
+All three strong rules use `runMasyuProbes` in `rules/strongInference.ts`. Candidate order stays fixed through the default 12, 36 and 100 step budgets. Only exhausted probes continue. Checkpoints are discarded when the rule call ends. The inspector retains every trial step while benchmark trial counts measure only newly executed steps.
+
+```bash
+pnpm benchmark:solve --dataset dataset/public/masyu.json --ids masyu-25x25-0001 --timeout-ms 600000 --masyu-probes
+```
+
+In `masyu-probes.jsonl`, group by puzzle ID, solver step, rule ID and candidate index to follow a branch. Add `executedSteps` across records for actual work. The sum of `resumedSteps` measures skipped prefix steps compared with restarting the same probes. Keep timeouts visible when comparing traces, since a deadline can change the next deduction.
+
 ## Architecture Hotspots
 
 Use these files first:

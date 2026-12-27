@@ -22,7 +22,8 @@ describe('Masyu line component endpoint strong inference', () => {
     expect(result?.affectedCells).toEqual([endpoint])
     expectLineDiffs(result?.diffs, { [east]: 'blank' })
     expect(result?.message).toContain('1-segment component')
-    expect(result?.message).toContain('among 2 candidate directions')
+    expect(result?.message).toContain('continues E among 2 candidate directions')
+    expect(result?.inferenceDetails?.branches[0].label).toContain('continues E')
     expect(result?.inferenceDetails?.branches[0]).toMatchObject({
       status: 'contradiction',
       contradiction: { kind: 'cell-degree', cells: [cellKey(0, 2)] },
@@ -230,7 +231,7 @@ describe('Masyu line component endpoint strong inference', () => {
     expect(attempts).toBe(1)
   })
 
-  it('retries a budget-limited endpoint trial at the next budget', () => {
+  it('resumes a budget-limited endpoint trial at the next budget', () => {
     const puzzle = createMasyuPuzzle(3, 4)
     markLine(puzzle, lineKey([0, 0], [0, 1]), 'line')
     const targetCell = cellKey(2, 3)
@@ -262,7 +263,7 @@ describe('Masyu line component endpoint strong inference', () => {
     ).apply(puzzle)
 
     expect(result).toBeNull()
-    expect(attempts).toBe(25)
+    expect(attempts).toBe(13)
   })
 
   it('honors timeout and candidate limits', () => {

@@ -170,8 +170,11 @@ const getActiveSteps = (steps: RuleStep[], pointer: number): RuleStep[] => steps
 const getStepColorCells = (step?: RuleStep): string[] =>
   step?.diffs.flatMap((diff) => (diff.kind === 'cell' && diff.toFill !== null ? [diff.cellKey] : [])) ?? []
 
-const getStepColorTiles = (step?: RuleStep): string[] =>
-  step?.diffs.flatMap((diff) => (diff.kind === 'tile' && diff.toFill !== null ? [diff.tileKey] : [])) ?? []
+const getStepColorTiles = (step?: RuleStep): string[] => {
+  // A parity cut highlights the boundary without assigning any tile colors.
+  if (step?.ruleId === 'masyu-cut-parity') return step.affectedTiles ?? []
+  return step?.diffs.flatMap((diff) => (diff.kind === 'tile' && diff.toFill !== null ? [diff.tileKey] : [])) ?? []
+}
 
 const yieldToBrowser = (): Promise<void> => new Promise((resolve) => globalThis.setTimeout(resolve, 0))
 

@@ -21,6 +21,7 @@ const DEFAULT_OUTPUT_DIR = 'benchmark-results'
 export type BenchmarkOutputFormat = 'json' | 'text' | 'tsv' | 'both'
 
 export type BenchmarkCliOptions = {
+  masyuProbes?: boolean
   datasetPaths: string[]
   ids: string[]
   maxSteps: number
@@ -97,6 +98,7 @@ export const parseBenchmarkCliArgs = (args: string[]): BenchmarkCliOptions => {
       strict: true,
       allowPositionals: false,
       options: {
+        'masyu-probes': { type: 'boolean' },
         dataset: { type: 'string', multiple: true },
         ids: { type: 'string', multiple: true },
         'max-steps': { type: 'string' },
@@ -113,6 +115,7 @@ export const parseBenchmarkCliArgs = (args: string[]): BenchmarkCliOptions => {
   }
 
   return {
+    ...(values['masyu-probes'] ? { masyuProbes: true } : {}),
     datasetPaths: getStrings(values, 'dataset') ?? [],
     ids: flattenCsvValues(getStrings(values, 'ids')),
     maxSteps: parsePositiveInteger(
@@ -267,14 +270,20 @@ export const writeBenchmarkOutputs = async (
   report: BenchmarkReport,
   options: Pick<BenchmarkCliOptions, 'format' | 'outDir'>,
   timestamp: string,
+  probeLog?: string[],
 ): Promise<string[]> => {
   const runDir = await createRunDirectory(
     options.outDir,
     report.run.datasetId,
     timestamp,
   )
+  const outputPaths: string[] = []
+  if (probeLog) {
+    outputPaths.push(await writeArtifact(runDir, 'masyu-probes.jsonl', probeLog.join('\n')))
+  }
   if (options.format === 'json') {
     return [
+      ...outputPaths,
       await writeArtifact(
         runDir,
         'report.json',
@@ -283,7 +292,6 @@ export const writeBenchmarkOutputs = async (
     ]
   }
 
-  const outputPaths: string[] = []
   if (options.format === 'text' || options.format === 'both') {
     outputPaths.push(
       await writeArtifact(
@@ -331,7 +339,12 @@ export const runBenchmarkCli = async (
   )
   const runTimestamp = formatRunTimestamp(new Date())
   for (const manifest of manifests) {
+    const probeLog: string[] | undefined =
+      options.masyuProbes && manifest.puzzleType === 'masyu' ? [] : undefined
     const report = runBenchmarkManifest(manifest, {
+      onMasyuProbe: probeLog
+        ? (puzzleId, event) => probeLog.push(JSON.stringify({ puzzleId, ...event }))
+        : undefined,
       maxSteps: options.maxSteps,
       timeoutMs: options.timeoutMs,
       telemetry: options.telemetry,
@@ -351,6 +364,7 @@ export const runBenchmarkCli = async (
       report,
       options,
       runTimestamp,
+      probeLog,
     )
     console.log(`Wrote ${manifest.id}: ${report.summary.total} puzzle(s)`)
     for (const outputPath of outputPaths) {

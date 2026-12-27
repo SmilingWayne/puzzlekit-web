@@ -234,6 +234,25 @@ describe('Masyu pattern rules', () => {
     ])
   })
 
+  it('refreshes corridor sites after edits and reads current line marks', () => {
+    const rule = createWhiteCorridorRule()
+    const puzzle = createMasyuPuzzle(8, 8)
+    addPearl(puzzle, 4, 5, 'white')
+    markLine(puzzle, lineKey([3, 3], [3, 4]), 'line')
+    markLine(puzzle, lineKey([3, 4], [3, 5]), 'line')
+    markLine(puzzle, lineKey([3, 3], [4, 3]), 'line')
+    markLine(puzzle, lineKey([4, 3], [5, 3]), 'line')
+    markLine(puzzle, lineKey([0, 0], [0, 1]), 'line')
+    expect(rule.apply(puzzle)).toBeNull()
+    addPearl(puzzle, 5, 4, 'white')
+    expect(rule.apply(puzzle)).not.toBeNull()
+    markLine(puzzle, lineKey([4, 4], [4, 5]), 'blank')
+    expect(rule.apply(puzzle)).toBeNull()
+    markLine(puzzle, lineKey([4, 4], [4, 5]), 'unknown')
+    addPearl(puzzle, 5, 4, 'black')
+    expect(rule.apply(puzzle)).toBeNull()
+  })
+
   it('White Corridor works after rotation', () => {
     const puzzle = createMasyuPuzzle(8, 8)
     addPearl(puzzle, 5, 2, 'white')

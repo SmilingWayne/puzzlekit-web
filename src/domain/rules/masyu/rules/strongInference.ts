@@ -3,11 +3,12 @@ import type { LineMark, PuzzleIR } from '../../../ir/types'
 import { notifyStrongInferenceCompleted } from '../../engine'
 import type {
   InferenceDetails,
+  Rule,
   RuleApplication,
   RuleRuntimeContext,
   StrongInferenceOutcome,
 } from '../../types'
-import { applyMasyuLineAssumption, type MasyuTrialResult } from './trial'
+import { applyMasyuLineAssumption, runMasyuTrialUntilFixpoint, type MasyuTrialResult } from './trial'
 import { formatMasyuLineLabel } from './shared'
 
 export type MasyuStrongInferenceOptions = {
@@ -95,7 +96,8 @@ export const buildMasyuStrongBranch = (
   puzzle: PuzzleIR,
   assumptions: MasyuLineAssumption[],
 ): MasyuStrongBranch => {
-  const branch = clonePuzzle(puzzle)
+  // Assumptions replace line entries. Subsequent engine diffs copy each changed bucket.
+  const branch = { ...puzzle, lines: { ...puzzle.lines } }
   let setupOk = true
   for (const [lineKeyValue, mark] of assumptions) {
     setupOk = applyMasyuLineAssumption(branch, lineKeyValue, mark) && setupOk
@@ -197,4 +199,107 @@ export const describeMasyuStrongTrialResult = (
     return `no contradiction within ${result.stepsRun} trial steps`
   }
   return `no contradiction after ${result.stepsRun} ${result.stepsRun === 1 ? 'step' : 'steps'}`
+}
+
+type ProbePlan<T> = {
+  candidates: T[]
+  // White pearls have two branches per candidate in the summary.
+  candidateCount?: number
+  assumptions: (candidate: T) => MasyuLineAssumption[]
+  conclude: (
+    candidate: T,
+    branch: MasyuStrongBranch,
+    result: MasyuTrialResult,
+  ) => RuleApplication | null
+}
+
+type Checkpoint = {
+  branch: MasyuStrongBranch
+  stepsRun: number
+  traceSteps: MasyuTrialResult['traceSteps']
+}
+
+// Checkpoints live only for this rule call. No result from an earlier board
+// can suppress a probe, and only budget-limited branches survive a round.
+export const runMasyuProbes = <T>(
+  puzzle: PuzzleIR,
+  rules: Rule[],
+  context: RuleRuntimeContext | undefined,
+  id: string,
+  name: string,
+  options: MasyuStrongInferenceOptions,
+  plan: ProbePlan<T>,
+): RuleApplication | null => {
+  const tracker = createMasyuStrongInferenceTracker(
+    context, id, name, plan.candidateCount ?? plan.candidates.length,
+  )
+  const deadline = Date.now() + (options.maxMs ?? STRONG_MAX_MS)
+  const budgets = deriveMasyuStrongProbeBudgets(options.maxTrialSteps ?? STRONG_MAX_TRIAL_STEPS)
+  let pending = new Map<number, Checkpoint | undefined>()
+  plan.candidates.forEach((_, index) => pending.set(index, undefined))
+
+  for (const budget of budgets) {
+    const next = new Map<number, Checkpoint>()
+    for (const [index, prior] of pending) {
+      if (Date.now() > deadline) {
+        tracker.complete('timeout')
+        return null
+      }
+      const candidate = plan.candidates[index]
+      const assumptions = plan.assumptions(candidate)
+      if (!assumptions.length) continue
+      const branch = prior?.branch ?? buildMasyuStrongBranch(puzzle, assumptions)
+      const resumedSteps = prior?.stepsRun ?? 0
+      const segment = !branch.setupOk
+        ? immediateMasyuStrongContradictionResult(branch.puzzle)
+        : runMasyuTrialUntilFixpoint(
+            branch.puzzle, rules, budget - resumedSteps, deadline, resumedSteps,
+          )
+      tracker.recordProbe(segment)
+      if (context?.observer?.onMasyuProbe) {
+        try {
+          context.observer.onMasyuProbe({
+            solverStepNumber: context.solverStepNumber,
+            ruleId: id,
+            candidateIndex: index,
+            assumptions: assumptions.map(([key, mark]) => [key, mark]),
+            budget,
+            resumedSteps,
+            executedSteps: segment.stepsRun,
+            elapsedMs: segment.elapsedMs,
+            outcome: segment.timedOut ? 'timeout' : segment.contradiction ? 'contradiction'
+              : segment.exhausted ? 'exhausted' : 'fixed',
+          })
+        } catch {
+          // Diagnostic observers cannot change the search.
+        }
+      }
+      if (segment.timedOut) {
+        tracker.complete('timeout')
+        return null
+      }
+      if (!segment.contradiction && !segment.exhausted) continue
+      const stepsRun = resumedSteps + segment.stepsRun
+      const traceSteps = prior ? prior.traceSteps.concat(segment.traceSteps) : segment.traceSteps
+      if (segment.exhausted) {
+        if (budget < budgets[budgets.length - 1]) {
+          next.set(index, { branch: { ...branch, puzzle: segment.puzzle }, stepsRun, traceSteps })
+        }
+        continue
+      }
+      const conclusion = plan.conclude(
+        candidate,
+        branch,
+        { ...segment, stepsRun, traceSteps },
+      )
+      if (conclusion) {
+        tracker.complete('hit', conclusion.diffs.length)
+        return conclusion
+      }
+    }
+    if (!next.size) break
+    pending = next
+  }
+  tracker.complete('miss')
+  return null
 }

@@ -8,6 +8,17 @@ export const composeSolverObservers = (
   )
 
   return {
+    onMasyuProbe: activeObservers.some(observer => observer.onMasyuProbe)
+      ? (event) => {
+          for (const observer of activeObservers) {
+            try {
+              observer.onMasyuProbe?.(event)
+            } catch {
+              // Observability must never affect solver behavior.
+            }
+          }
+        }
+      : undefined,
     onRuleAttemptCompleted: (event) => {
       for (const observer of activeObservers) {
         try {

@@ -1,6 +1,5 @@
 import type { PuzzleIR } from '../../../ir/types'
 import type { Rule, RuleApplication, RuleRuntimeContext } from '../../types'
-import { runMasyuTrialUntilFixpoint } from './trial'
 import { getMasyuBlackPearlKeys } from './pearlSelectors'
 import {
   formatMasyuCellKeyLabel,
@@ -13,15 +12,10 @@ import {
   type MasyuDirection,
 } from './shared'
 import {
-  buildMasyuStrongBranch,
   buildMasyuInferenceDetails,
-  createMasyuStrongInferenceTracker,
-  deriveMasyuStrongProbeBudgets,
+  runMasyuProbes,
   describeMasyuStrongTrialResult,
-  immediateMasyuStrongContradictionResult,
   STRONG_MAX_CANDIDATES,
-  STRONG_MAX_MS,
-  STRONG_MAX_TRIAL_STEPS,
   type MasyuLineAssumption,
   type MasyuStrongInferenceOptions,
 } from './strongInference'
@@ -73,10 +67,9 @@ const collectBlackPearlExitCandidates = (
   return candidates
 }
 
-const buildBranch = (
-  puzzle: PuzzleIR,
+const buildCandidateAssumptions = (
   candidate: BlackPearlExitCandidate,
-): ReturnType<typeof buildMasyuStrongBranch> => {
+): MasyuLineAssumption[] => {
   const assumptions: MasyuLineAssumption[] = [
     [candidate.firstLine, 'line'],
     [candidate.secondLine, 'line'],
@@ -84,7 +77,7 @@ const buildBranch = (
   if (candidate.oppositeLine) {
     assumptions.push([candidate.oppositeLine, 'blank'])
   }
-  return buildMasyuStrongBranch(puzzle, assumptions)
+  return assumptions
 }
 
 export const createBlackPearlStrongInferenceRule = (
@@ -100,67 +93,14 @@ export const createBlackPearlStrongInferenceRule = (
       puzzle: PuzzleIR,
       runtimeContext?: RuleRuntimeContext,
     ): RuleApplication | null => {
-      const deterministicRules = getDeterministicRules()
       const candidates = collectBlackPearlExitCandidates(
         puzzle,
         options.maxCandidates ?? STRONG_MAX_CANDIDATES,
       )
-      const tracker = createMasyuStrongInferenceTracker(
-        runtimeContext,
-        id,
-        name,
-        candidates.length,
-      )
-      if (candidates.length === 0) {
-        tracker.complete('miss')
-        return null
-      }
-
-      const deadlineMs = Date.now() + (options.maxMs ?? STRONG_MAX_MS)
-      const budgets = deriveMasyuStrongProbeBudgets(
-        options.maxTrialSteps ?? STRONG_MAX_TRIAL_STEPS,
-      )
-      let eligibleCandidates: Set<BlackPearlExitCandidate> | null = null
-      for (const budget of budgets) {
-        const exhaustedCandidates = new Set<BlackPearlExitCandidate>()
-        for (const candidate of candidates) {
-          if (
-            eligibleCandidates !== null &&
-            !eligibleCandidates.has(candidate)
-          ) {
-            continue
-          }
-          if (Date.now() > deadlineMs) {
-            tracker.complete('timeout')
-            return null
-          }
-
-          const branch = buildBranch(puzzle, candidate)
-          const result = branch.setupOk
-            ? runMasyuTrialUntilFixpoint(
-                branch.puzzle,
-                deterministicRules,
-                budget,
-                deadlineMs,
-              )
-            : immediateMasyuStrongContradictionResult(branch.puzzle)
-          tracker.recordProbe(result)
-          if (result.timedOut) {
-            tracker.complete('timeout')
-            return null
-          }
-          if (!result.contradiction) {
-            if (result.exhausted) {
-              exhaustedCandidates.add(candidate)
-            }
-            continue
-          }
-          if (
-            (puzzle.lines[candidate.firstLine]?.mark ?? 'unknown') !== 'unknown'
-          ) {
-            continue
-          }
-
+      return runMasyuProbes(puzzle, getDeterministicRules(), runtimeContext, id, name, options, {
+        candidates,
+        assumptions: buildCandidateAssumptions,
+        conclude: (candidate, branch, result) => {
           const diffs: RuleApplication['diffs'] = [
             {
               kind: 'line',
@@ -169,7 +109,6 @@ export const createBlackPearlStrongInferenceRule = (
               to: 'blank',
             },
           ]
-          tracker.complete('hit', diffs.length)
           return {
             message:
               `Black Pearl Strong Inference: assuming ${formatMasyuCellKeyLabel(candidate.pearlKey)} exits ${candidate.direction} ` +
@@ -187,15 +126,8 @@ export const createBlackPearlStrongInferenceRule = (
               diffs,
             ),
           }
-        }
-        eligibleCandidates = exhaustedCandidates
-        if (eligibleCandidates.size === 0) {
-          break
-        }
-      }
-
-      tracker.complete('miss')
-      return null
+        },
+      })
     },
   }
 }

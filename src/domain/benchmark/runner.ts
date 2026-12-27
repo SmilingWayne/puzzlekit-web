@@ -68,8 +68,11 @@ export const runBenchmarkItem = (
       ? createStrongInferenceSummaryCollector()
       : undefined
   const observer =
-    telemetry === 'summary'
+    telemetry === 'summary' || options.onMasyuProbe
       ? composeSolverObservers([
+          options.onMasyuProbe
+            ? { onMasyuProbe: event => options.onMasyuProbe?.(item.id, event) }
+            : undefined,
           ruleAttemptCollector?.observer,
           strongInferenceCollector?.observer,
         ])
@@ -174,7 +177,7 @@ export const runBenchmarkManifest = (
   const telemetry = options.telemetry ?? DEFAULT_TELEMETRY
   const startedAt = new Date().toISOString()
   const items = manifest.items.map((item) =>
-    runBenchmarkItem(item, { maxSteps, timeoutMs, telemetry }),
+    runBenchmarkItem(item, { maxSteps, timeoutMs, telemetry, onMasyuProbe: options.onMasyuProbe }),
   )
   const summary: BenchmarkSummary = {
     total: items.length,

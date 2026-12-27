@@ -150,7 +150,7 @@ describe('Masyu white pearl strong inference', () => {
     expect(attempts).toBe(2)
   })
 
-  it('retries budget-limited white-axis trials at the next budget', () => {
+  it('resumes budget-limited white-axis trials at the next budget', () => {
     const puzzle = createMasyuPuzzle(5, 5)
     addPearl(puzzle, 2, 2, 'white')
     const targetCell = cellKey(0, 0)
@@ -182,7 +182,7 @@ describe('Masyu white pearl strong inference', () => {
     ).apply(puzzle)
 
     expect(result).toBeNull()
-    expect(attempts).toBe(50)
+    expect(attempts).toBe(26)
   })
 
   it('returns null when the white trial budget times out', () => {

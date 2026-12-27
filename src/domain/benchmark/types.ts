@@ -1,3 +1,4 @@
+import type { MasyuProbeEvent } from '../rules/types'
 import type {
   PuzzleStrongTelemetryConfig,
   StrongTelemetryRule,
@@ -102,6 +103,7 @@ export type BenchmarkReport = {
 }
 
 export type BenchmarkRunnerOptions = {
+  onMasyuProbe?: (puzzleId: string, event: MasyuProbeEvent) => void
   maxSteps?: number
   timeoutMs?: number
   telemetry?: BenchmarkTelemetryLevel

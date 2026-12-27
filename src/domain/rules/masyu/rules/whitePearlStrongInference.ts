@@ -14,19 +14,13 @@ import {
   type MasyuDirection,
 } from './shared'
 import {
-  buildMasyuStrongBranch,
   buildMasyuInferenceDetails,
-  createMasyuStrongInferenceTracker,
-  deriveMasyuStrongProbeBudgets,
+  runMasyuProbes,
   describeMasyuStrongTrialResult,
-  immediateMasyuStrongContradictionResult,
   STRONG_MAX_CANDIDATES,
-  STRONG_MAX_MS,
-  STRONG_MAX_TRIAL_STEPS,
   type MasyuLineAssumption,
   type MasyuStrongInferenceOptions,
 } from './strongInference'
-import { runMasyuTrialUntilFixpoint } from './trial'
 
 type WhitePearlAxisCandidate = {
   pearlKey: string
@@ -167,106 +161,47 @@ export const createWhitePearlStrongInferenceRule = (
       puzzle: PuzzleIR,
       runtimeContext?: RuleRuntimeContext,
     ): RuleApplication | null => {
-      const deterministicRules = getDeterministicRules()
       const candidates = collectWhitePearlAxisCandidates(
         puzzle,
         options.maxCandidates ?? STRONG_MAX_CANDIDATES,
       )
-      const tracker = createMasyuStrongInferenceTracker(
-        runtimeContext,
-        id,
-        name,
-        candidates.length,
-      )
-      if (candidates.length === 0) {
-        tracker.complete('miss')
-        return null
-      }
-
-      const deadlineMs = Date.now() + (options.maxMs ?? STRONG_MAX_MS)
-      const budgets = deriveMasyuStrongProbeBudgets(
-        options.maxTrialSteps ?? STRONG_MAX_TRIAL_STEPS,
-      )
-      let eligibleTrialIndexes: Set<number> | null = null
-
-      for (const budget of budgets) {
-        const exhaustedTrialIndexes = new Set<number>()
-        for (const [candidateIndex, pearlCandidate] of candidates.entries()) {
-          if (Date.now() > deadlineMs) {
-            tracker.complete('timeout')
+      return runMasyuProbes(puzzle, getDeterministicRules(), runtimeContext, id, name, options, {
+        candidateCount: candidates.length,
+        candidates: candidates.flatMap((pearlCandidate) => {
+          const [a, b] = pearlCandidate.candidates
+          return [
+            { pearlCandidate, assumed: a, forced: b },
+            { pearlCandidate, assumed: b, forced: a },
+          ]
+        }),
+        assumptions: ({ assumed }) => candidateAssumptions(assumed),
+        conclude: ({ pearlCandidate, assumed, forced }, branch, result) => {
+          const diffs = collectCandidateDiffs(puzzle, forced)
+          if (!diffs || diffs.length === 0) {
             return null
           }
-
-          for (const assumedIndex of [0, 1] as const) {
-            const trialIndex = candidateIndex * 2 + assumedIndex
-            if (
-              eligibleTrialIndexes !== null &&
-              !eligibleTrialIndexes.has(trialIndex)
-            ) {
-              continue
-            }
-            const assumed = pearlCandidate.candidates[assumedIndex]
-            const forced = pearlCandidate.candidates[assumedIndex === 0 ? 1 : 0]
-            const assumptions = candidateAssumptions(assumed)
-            if (assumptions.length === 0) {
-              continue
-            }
-            const branch = buildMasyuStrongBranch(puzzle, assumptions)
-            const result = branch.setupOk
-              ? runMasyuTrialUntilFixpoint(
-                  branch.puzzle,
-                  deterministicRules,
-                  budget,
-                  deadlineMs,
-                )
-              : immediateMasyuStrongContradictionResult(branch.puzzle)
-            tracker.recordProbe(result)
-            if (result.timedOut) {
-              tracker.complete('timeout')
-              return null
-            }
-            if (!result.contradiction) {
-              if (result.exhausted) {
-                exhaustedTrialIndexes.add(trialIndex)
-              }
-              continue
-            }
-
-            const diffs = collectCandidateDiffs(puzzle, forced)
-            if (!diffs || diffs.length === 0) {
-              continue
-            }
-            const firstLine = diffs[0]?.lineKey
-            tracker.complete('hit', diffs.length)
-            return {
-              message: `White Pearl Strong Inference: assuming ${formatMasyuCellKeyLabel(pearlCandidate.pearlKey)} goes ${axisLabel(
-                assumed.axis,
-              )} (${branch.setupDescription}) leads to ${describeMasyuStrongTrialResult(
-                result,
-              )}, so it must go ${axisLabel(forced.axis)} through ${formatMasyuLineLabel(
-                firstLine,
-              )}${diffs.length > 1 ? ` (${diffs.length} total)` : ''}.`,
+          const firstLine = diffs[0]?.lineKey
+          return {
+            message: `White Pearl Strong Inference: assuming ${formatMasyuCellKeyLabel(pearlCandidate.pearlKey)} goes ${axisLabel(
+              assumed.axis,
+            )} (${branch.setupDescription}) leads to ${describeMasyuStrongTrialResult(
+              result,
+            )}, so it must go ${axisLabel(forced.axis)} through ${formatMasyuLineLabel(
+              firstLine,
+            )}${diffs.length > 1 ? ` (${diffs.length} total)` : ''}.`,
+            diffs,
+            affectedCells: [pearlCandidate.pearlKey],
+            affectedLines: diffs.map((diff) => diff.lineKey),
+            inferenceDetails: buildMasyuInferenceDetails(
+              puzzle,
+              `Assume ${formatMasyuCellKeyLabel(pearlCandidate.pearlKey)} goes ${axisLabel(assumed.axis)}`,
+              branch,
+              result,
               diffs,
-              affectedCells: [pearlCandidate.pearlKey],
-              affectedLines: diffs.map((diff) => diff.lineKey),
-              inferenceDetails: buildMasyuInferenceDetails(
-                puzzle,
-                `Assume ${formatMasyuCellKeyLabel(pearlCandidate.pearlKey)} goes ${axisLabel(assumed.axis)}`,
-                branch,
-                result,
-                diffs,
-              ),
-            }
+            ),
           }
-        }
-        eligibleTrialIndexes = exhaustedTrialIndexes
-        if (eligibleTrialIndexes.size === 0) {
-          break
-        }
-      }
-
-      tracker.complete('miss')
-      return null
+        },
+      })
     },
   }
 }

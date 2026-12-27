@@ -11,18 +11,13 @@ import {
 } from './shared'
 import {
   buildMasyuInferenceDetails,
-  buildMasyuStrongBranch,
-  createMasyuStrongInferenceTracker,
-  deriveMasyuStrongProbeBudgets,
+  runMasyuProbes,
   describeMasyuStrongTrialResult,
-  immediateMasyuStrongContradictionResult,
   STRONG_MAX_CANDIDATES,
   STRONG_MAX_MS,
-  STRONG_MAX_TRIAL_STEPS,
   type MasyuLineAssumption,
   type MasyuStrongInferenceOptions,
 } from './strongInference'
-import { runMasyuTrialUntilFixpoint } from './trial'
 
 const ENDPOINT_STRONG_MAX_CANDIDATES = 60
 const ENDPOINT_STRONG_MAX_MS = 3000
@@ -43,10 +38,9 @@ const collectLineComponentEndpointCandidates = (
     .flatMap((component) =>
       component.endpointKeys.flatMap((endpointKey) => {
         const [row, col] = parseCellKey(endpointKey)
+        const incident = getMasyuIncidentDirectionalLines(puzzle, endpointKey)
         const unknowns = MASYU_DIRECTIONS.flatMap((direction) => {
-          const line = getMasyuIncidentDirectionalLines(puzzle, endpointKey)[
-            direction
-          ]
+          const line = incident[direction]
           return line?.mark === 'unknown' ? [line] : []
         })
         if (unknowns.length < 2) {
@@ -98,63 +92,14 @@ export const createLineComponentEndpointStrongInferenceRule = (
         options.maxCandidates ??
           Math.min(ENDPOINT_STRONG_MAX_CANDIDATES, STRONG_MAX_CANDIDATES),
       )
-      const tracker = createMasyuStrongInferenceTracker(
-        runtimeContext,
-        id,
-        name,
-        candidates.length,
-      )
-      if (candidates.length === 0) {
-        tracker.complete('miss')
-        return null
+      const limits = {
+        ...options,
+        maxMs: options.maxMs ?? Math.min(ENDPOINT_STRONG_MAX_MS, STRONG_MAX_MS),
       }
-
-      const deterministicRules = getDeterministicRules()
-      const deadlineMs =
-        Date.now() +
-        (options.maxMs ?? Math.min(ENDPOINT_STRONG_MAX_MS, STRONG_MAX_MS))
-      const budgets = deriveMasyuStrongProbeBudgets(
-        options.maxTrialSteps ?? STRONG_MAX_TRIAL_STEPS,
-      )
-      let eligibleCandidates: Set<LineComponentEndpointCandidate> | null = null
-
-      for (const budget of budgets) {
-        const exhaustedCandidates = new Set<LineComponentEndpointCandidate>()
-        for (const candidate of candidates) {
-          if (
-            eligibleCandidates !== null &&
-            !eligibleCandidates.has(candidate)
-          ) {
-            continue
-          }
-          if (Date.now() > deadlineMs) {
-            tracker.complete('timeout')
-            return null
-          }
-          const branch = buildMasyuStrongBranch(
-            puzzle,
-            buildCandidateAssumptions(candidate),
-          )
-          const result = branch.setupOk
-            ? runMasyuTrialUntilFixpoint(
-                branch.puzzle,
-                deterministicRules,
-                budget,
-                deadlineMs,
-              )
-            : immediateMasyuStrongContradictionResult(branch.puzzle)
-          tracker.recordProbe(result)
-          if (result.timedOut) {
-            tracker.complete('timeout')
-            return null
-          }
-          if (!result.contradiction) {
-            if (result.exhausted) {
-              exhaustedCandidates.add(candidate)
-            }
-            continue
-          }
-
+      return runMasyuProbes(puzzle, getDeterministicRules(), runtimeContext, id, name, limits, {
+        candidates,
+        assumptions: buildCandidateAssumptions,
+        conclude: (candidate, branch, result) => {
           const diffs: RuleApplication['diffs'] = [
             {
               kind: 'line',
@@ -163,7 +108,6 @@ export const createLineComponentEndpointStrongInferenceRule = (
               to: 'blank',
             },
           ]
-          tracker.complete('hit', diffs.length)
           return {
             message: `Masyu Line Component Endpoint Strong Inference: assuming the ${candidate.componentEdgeCount}-segment component at ${formatMasyuCellKeyLabel(
               candidate.endpointKey,
@@ -183,15 +127,8 @@ export const createLineComponentEndpointStrongInferenceRule = (
               diffs,
             ),
           }
-        }
-        eligibleCandidates = exhaustedCandidates
-        if (eligibleCandidates.size === 0) {
-          break
-        }
-      }
-
-      tracker.complete('miss')
-      return null
+        },
+      })
     },
   }
 }

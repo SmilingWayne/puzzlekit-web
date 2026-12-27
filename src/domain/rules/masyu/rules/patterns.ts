@@ -5,7 +5,7 @@ import {
   createMasyuLineDecisionCollector,
   type MasyuLineDecisionCollector,
 } from './decisionCollector'
-import { getMasyuBlackPearlKeys, isMasyuPearl } from './pearlSelectors'
+import { getMasyuBlackPearlKeys, getMasyuWhitePearlKeys, isMasyuPearl } from './pearlSelectors'
 import { getMasyuKnownLineComponents } from './lineGraph'
 import {
   MASYU_DIRECTIONS,
@@ -273,112 +273,99 @@ const canAddMasyuLineBatch = (
   return true
 }
 
-export const createWhiteCorridorRule = (): Rule => ({
-  id: 'masyu-white-corridor',
-  name: 'White Corridor',
-  apply: (puzzle: PuzzleIR): RuleApplication | null => {
-    if (getMasyuKnownLineComponents(puzzle).length <= 1) {
-      return null
-    }
-
-    const decisions = createMasyuLineDecisionCollector(puzzle, {
-      guardLineDegree: true,
-    })
-    const affectedCells = new Set<string>()
-    let firstAnchor: string | null = null
-    let firstWhite: string | null = null
-    let firstLine: string | null = null
-
-    for (let row = 0; row < puzzle.rows; row += 1) {
-      for (let col = 0; col < puzzle.cols; col += 1) {
-        const anchorKey = cellKey(row, col)
-        for (const basis of whiteCorridorBases) {
-          const corridorLines = [
-            offsetLocalLineKey(puzzle, anchorKey, 0, 0.5, basis),
-            offsetLocalLineKey(puzzle, anchorKey, 0, 1.5, basis),
-            offsetLocalLineKey(puzzle, anchorKey, 0.5, 0, basis),
-            offsetLocalLineKey(puzzle, anchorKey, 1.5, 0, basis),
-          ]
-          if (
-            corridorLines.some(
-              (key) => !key || puzzle.lines[key]?.mark !== 'line',
-            )
-          ) {
-            continue
-          }
-
-          const firstWhiteKey = offsetLocalCellKey(
-            puzzle,
-            anchorKey,
-            2,
-            1,
-            basis,
-          )
-          const secondWhiteKey = offsetLocalCellKey(
-            puzzle,
-            anchorKey,
-            1,
-            2,
-            basis,
-          )
-          if (
-            !firstWhiteKey ||
-            !secondWhiteKey ||
-            !isMasyuPearl(puzzle, firstWhiteKey, 'white') ||
-            !isMasyuPearl(puzzle, secondWhiteKey, 'white')
-          ) {
-            continue
-          }
-
-          const forcedLines = [
-            offsetLocalLineKey(puzzle, anchorKey, 1.5, 1, basis),
-            offsetLocalLineKey(puzzle, anchorKey, 2.5, 1, basis),
-            offsetLocalLineKey(puzzle, anchorKey, 1, 1.5, basis),
-            offsetLocalLineKey(puzzle, anchorKey, 1, 2.5, basis),
-          ]
-          if (
-            forcedLines.some((key): key is null => key === null) ||
-            !canAddMasyuLineBatch(puzzle, forcedLines as string[])
-          ) {
-            continue
-          }
-
-          const beforeSize = decisions.decisions.size
-          for (const key of forcedLines as string[]) {
-            decisions.add(key, 'line')
-          }
-          if (decisions.decisions.size === beforeSize) {
-            continue
-          }
-
-          affectedCells.add(anchorKey)
-          affectedCells.add(firstWhiteKey)
-          affectedCells.add(secondWhiteKey)
-          if (firstAnchor === null) {
-            firstAnchor = anchorKey
-            firstWhite = firstWhiteKey
-            firstLine = decisions.firstLine()
-          }
-        }
+// Only the white pearl layout determines which L-shaped sites can match.
+// Keep one layout per rule and recheck all marks on every application.
+const collectWhiteCorridors = (puzzle: PuzzleIR) => {
+  const sites = []
+  for (let row = 0; row < puzzle.rows; row += 1) {
+    for (let col = 0; col < puzzle.cols; col += 1) {
+      const anchorKey = cellKey(row, col)
+      for (const basis of whiteCorridorBases) {
+        const firstWhiteKey = cellKey(...offsetLocalPoint(row, col, 2, 1, basis))
+        if (!isMasyuPearl(puzzle, firstWhiteKey, 'white')) continue
+        const secondWhiteKey = cellKey(...offsetLocalPoint(row, col, 1, 2, basis))
+        if (!isMasyuPearl(puzzle, secondWhiteKey, 'white')) continue
+        const corridorLines = [
+          offsetLocalLineKey(puzzle, anchorKey, 0, 0.5, basis),
+          offsetLocalLineKey(puzzle, anchorKey, 0, 1.5, basis),
+          offsetLocalLineKey(puzzle, anchorKey, 0.5, 0, basis),
+          offsetLocalLineKey(puzzle, anchorKey, 1.5, 0, basis),
+        ]
+        const forcedLines = [
+          offsetLocalLineKey(puzzle, anchorKey, 1.5, 1, basis),
+          offsetLocalLineKey(puzzle, anchorKey, 2.5, 1, basis),
+          offsetLocalLineKey(puzzle, anchorKey, 1, 1.5, basis),
+          offsetLocalLineKey(puzzle, anchorKey, 1, 2.5, basis),
+        ]
+        if (!corridorLines.every(key => key !== null) || !forcedLines.every(key => key !== null)) continue
+        sites.push({ anchorKey, firstWhiteKey, secondWhiteKey, corridorLines, forcedLines })
       }
     }
+  }
+  return sites
+}
 
-    if (!decisions.hasChanges()) {
-      return null
-    }
+export const createWhiteCorridorRule = (): Rule => {
+  let layout = ''
+  let sites: ReturnType<typeof collectWhiteCorridors> = []
+  return {
+    id: 'masyu-white-corridor',
+    name: 'White Corridor',
+    apply: (puzzle: PuzzleIR): RuleApplication | null => {
+      const key = [puzzle.rows, puzzle.cols, ...getMasyuWhitePearlKeys(puzzle)].join('|')
+      if (key !== layout) {
+        sites = collectWhiteCorridors(puzzle)
+        layout = key
+      }
+      if (!sites.length || getMasyuKnownLineComponents(puzzle).length <= 1) return null
 
-    const diffs = decisions.diffs()
-    return {
-      message:
-        firstAnchor && firstWhite && firstLine
-          ? `An L-shaped corridor at ${formatMasyuCellKeyLabel(firstAnchor)} forces nearby white pearl ${formatMasyuCellKeyLabel(firstWhite)} to go straight, so ${formatMasyuLineLabel(firstLine)} is a line${diffs.length > 1 ? ` (${diffs.length} total)` : ''}.`
-          : 'White corridor pattern applied.',
-      diffs,
-      affectedCells: [...affectedCells],
-      affectedLines: diffs.map((diff) => diff.lineKey),
-    }
-  },
-})
+      const decisions = createMasyuLineDecisionCollector(puzzle, {
+        guardLineDegree: true,
+      })
+      const affectedCells = new Set<string>()
+      let firstAnchor: string | null = null
+      let firstWhite: string | null = null
+      let firstLine: string | null = null
+
+      for (const { anchorKey, firstWhiteKey, secondWhiteKey, corridorLines, forcedLines } of sites) {
+        if (!corridorLines.every(key => puzzle.lines[key]?.mark === 'line')) continue
+        if (!canAddMasyuLineBatch(puzzle, forcedLines)) continue
+
+        const beforeSize = decisions.decisions.size
+        for (const key of forcedLines) {
+          decisions.add(key, 'line')
+        }
+        if (decisions.decisions.size === beforeSize) {
+          continue
+        }
+
+        affectedCells.add(anchorKey)
+        affectedCells.add(firstWhiteKey)
+        affectedCells.add(secondWhiteKey)
+        if (firstAnchor === null) {
+          firstAnchor = anchorKey
+          firstWhite = firstWhiteKey
+          firstLine = decisions.firstLine()
+        }
+      }
+
+      if (!decisions.hasChanges()) {
+        return null
+      }
+
+      const diffs = decisions.diffs()
+      return {
+        message:
+          firstAnchor && firstWhite && firstLine
+            ? `An L-shaped corridor at ${formatMasyuCellKeyLabel(firstAnchor)} forces nearby white pearl ${formatMasyuCellKeyLabel(firstWhite)} to go straight, so ${formatMasyuLineLabel(firstLine)} is a line${diffs.length > 1 ? ` (${diffs.length} total)` : ''}.`
+            : 'White corridor pattern applied.',
+        diffs,
+        affectedCells: [...affectedCells],
+        affectedLines: diffs.map((diff) => diff.lineKey),
+      }
+    },
+  }
+}
 
 const collectWhitePearlRun = (
   puzzle: PuzzleIR,

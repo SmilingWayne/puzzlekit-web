@@ -38,6 +38,11 @@ const manifest: BenchmarkDatasetManifest = {
 }
 
 describe('benchmark solve CLI', () => {
+  it('collects candidate logs only when requested', () => {
+    expect(parseBenchmarkCliArgs([]).masyuProbes).toBeUndefined()
+    expect(parseBenchmarkCliArgs(['--masyu-probes']).masyuProbes).toBe(true)
+  })
+
   it('defaults to text plus TSV output', () => {
     expect(parseBenchmarkCliArgs([]).format).toBe('both')
   })

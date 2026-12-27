@@ -10,6 +10,7 @@ import {
   formatMasyuCellKeyLabel,
   formatMasyuLineLabel,
   getMasyuDirectionalLine,
+  getMasyuGeometry,
   getMasyuIncidentDirectionalLines,
   getMasyuTurnCandidateLines,
   getMasyuTwoStepLine,
@@ -59,56 +60,33 @@ const getLineDirectionsAtCell = (
     (item) => (item && item.mark === 'line' ? [item.direction] : []),
   )
 
-const getIncidentCounts = (
-  puzzle: PuzzleIR,
-  key: string,
-): { lineCount: number; unknownCount: number } => {
-  let lineCount = 0
-  let unknownCount = 0
-  for (const item of Object.values(
-    getMasyuIncidentDirectionalLines(puzzle, key),
-  )) {
-    if (!item) {
-      continue
-    }
-    if (item.mark === 'line') {
-      lineCount += 1
-    } else if (item.mark === 'unknown') {
-      unknownCount += 1
-    }
+const countLines = (puzzle: PuzzleIR, incident: readonly string[]): number => {
+  let count = 0
+  for (const key of incident) {
+    if (puzzle.lines[key]?.mark === 'line') count++
   }
-  return { lineCount, unknownCount }
+  return count
 }
 
 const detectCellDegreeContradiction = (
   puzzle: PuzzleIR,
 ): MasyuTrialContradictionReason | null => {
-  for (let row = 0; row < puzzle.rows; row += 1) {
-    for (let col = 0; col < puzzle.cols; col += 1) {
-      const key = cellKey(row, col)
-      const { lineCount, unknownCount } = getIncidentCounts(puzzle, key)
-      if (lineCount > 2) {
-        return {
-          kind: 'cell-degree',
-          message: `cell-degree contradiction at ${formatMasyuCellKeyLabel(key)}: ${lineCount} line segments meet there`,
-          cells: [key],
-        }
+  for (const { key, incident } of getMasyuGeometry(puzzle).cells.values()) {
+    const lineCount = countLines(puzzle, incident)
+    if (lineCount > 2) {
+      return {
+        kind: 'cell-degree',
+        message: `cell-degree contradiction at ${formatMasyuCellKeyLabel(key)}: ${lineCount} line segments meet there`,
+        cells: [key],
       }
-      const addableUnknownCount =
-        lineCount === 1
-          ? Object.values(getMasyuIncidentDirectionalLines(puzzle, key)).filter(
-              (item) =>
-                item !== null &&
-                item.mark === 'unknown' &&
-                canLineStillBeLine(puzzle, item.lineKey),
-            ).length
-          : unknownCount
-      if (lineCount === 1 && addableUnknownCount === 0) {
-        return {
-          kind: 'cell-degree',
-          message: `cell-degree contradiction at ${formatMasyuCellKeyLabel(key)}: a closed cell has only one line segment`,
-          cells: [key],
-        }
+    }
+    if (lineCount === 1 && !incident.some(line =>
+      (puzzle.lines[line]?.mark ?? 'unknown') === 'unknown' && canLineStillBeLine(puzzle, line),
+    )) {
+      return {
+        kind: 'cell-degree',
+        message: `cell-degree contradiction at ${formatMasyuCellKeyLabel(key)}: a closed cell has only one line segment`,
+        cells: [key],
       }
     }
   }
@@ -128,7 +106,7 @@ const canLineStillBeLine = (
   }
   const [left, right] = parseLineKey(lineKeyValue)
   return [left, right].every(
-    ([row, col]) => getIncidentCounts(puzzle, cellKey(row, col)).lineCount < 2,
+    ([row, col]) => countLines(puzzle, getMasyuGeometry(puzzle).cells.get(cellKey(row, col))?.incident ?? []) < 2,
   )
 }
 
@@ -291,44 +269,18 @@ const detectPearlContradiction = (
 const detectLineLoopContradiction = (
   puzzle: PuzzleIR,
 ): MasyuTrialContradictionReason | null => {
-  const lineCount = Object.values(puzzle.lines).filter(
-    (line) => (line?.mark ?? 'unknown') === 'line',
-  ).length
-  if (lineCount === 0) {
-    return null
-  }
-
-  const degree = new Map<number, number>()
-  const toCellIndex = (row: number, col: number): number =>
-    row * puzzle.cols + col
-
-  for (const [lineKeyValue, line] of Object.entries(puzzle.lines)) {
-    if ((line?.mark ?? 'unknown') !== 'line') {
-      continue
-    }
-    const [left, right] = parseLineKey(lineKeyValue)
-    const leftIdx = toCellIndex(left[0], left[1])
-    const rightIdx = toCellIndex(right[0], right[1])
-    degree.set(leftIdx, (degree.get(leftIdx) ?? 0) + 1)
-    degree.set(rightIdx, (degree.get(rightIdx) ?? 0) + 1)
-  }
-
+  // The preceding degree check guarantees degree <= 2. A connected
+  // component with as many edges as vertices must therefore be a cycle.
+  const components = getMasyuKnownLineComponents(puzzle)
+  if (components.length <= 1) return null
+  const toCellIndex = (row: number, col: number) => row * puzzle.cols + col
+  const lineCount = components.reduce((sum, component) => sum + component.edgeCount, 0)
   let closedLoopCount = 0
   let closedLoopLines = 0
   const contradictionLines: string[] = []
-  for (const component of getMasyuKnownLineComponents(puzzle)) {
+  for (const component of components) {
     const { edgeCount, vertices } = component
     if (edgeCount !== vertices.size) {
-      continue
-    }
-    let allDegreeTwo = true
-    for (const cell of vertices) {
-      if ((degree.get(cell) ?? 0) !== 2) {
-        allDegreeTwo = false
-        break
-      }
-    }
-    if (!allDegreeTwo) {
       continue
     }
     closedLoopCount += 1
@@ -394,9 +346,11 @@ export const runMasyuTrialUntilFixpoint = (
   deterministicRules: Rule[],
   maxTrialSteps: number,
   deadlineMs: number,
+  completedSteps = 0,
 ): MasyuTrialResult => {
   const startedAt = performance.now()
-  const initialContradictionReason = findMasyuHardContradictionReason(puzzle)
+  // A resumed state was already checked after its last diff.
+  const initialContradictionReason = completedSteps ? null : findMasyuHardContradictionReason(puzzle)
   if (initialContradictionReason) {
     return {
       contradiction: true,
@@ -427,18 +381,16 @@ export const runMasyuTrialUntilFixpoint = (
     const { nextPuzzle, step } = runNextRule(
       trial,
       deterministicRules,
-      stepNumber,
+      completedSteps + stepNumber,
     )
     if (!step) {
-      const contradictionReason = findMasyuHardContradictionReason(trial)
       return {
-        contradiction: contradictionReason !== null,
+        contradiction: false,
         timedOut: false,
         exhausted: false,
         puzzle: trial,
         stepsRun: stepNumber - 1,
         elapsedMs: Math.max(0, performance.now() - startedAt),
-        contradictionReason: contradictionReason ?? undefined,
         traceSteps,
       }
     }
@@ -454,7 +406,11 @@ export const runMasyuTrialUntilFixpoint = (
       affectedTiles: step.affectedTiles,
       affectedSectors: step.affectedSectors,
     })
-    const contradictionReason = findMasyuHardContradictionReason(trial)
+    // The previous state passed all checks. Tile-only steps cannot
+    // change degrees, pearl viability or the known line components.
+    const contradictionReason = step.diffs.every(diff => diff.kind === 'tile')
+      ? detectTileColorContradiction(trial)
+      : findMasyuHardContradictionReason(trial)
     if (contradictionReason) {
       return {
         contradiction: true,

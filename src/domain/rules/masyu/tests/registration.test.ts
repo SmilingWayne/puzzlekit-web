@@ -23,6 +23,7 @@ describe('Masyu rule registration', () => {
       'White Pearl Candidate Pruning',
       'Adjacent White Pearls LookAhead',
       'Cell Exit Completion',
+      'Masyu Cut Parity',
       'Black Pearl Strong Inference',
       'Masyu Line Component Endpoint Strong Inference',
       'White Pearl Strong Inference',
