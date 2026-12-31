@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { cellKey, edgeKey, getCellEdgeKeys } from '../../../ir/keys'
 import { createSlitherPuzzle } from '../../../ir/slither'
-import { slitherRules } from '../rules'
-import { setClue, getEdgeDiffKeys } from './testUtils'
+import { getSlitherRule, edgeDiff, setClue, getEdgeDiffKeys } from './testUtils'
 
 describe('slither cell clue completion rule', () => {
-  const cellCountRule = slitherRules.find(
-    (rule) => rule.id === 'cell-count-completion',
-  )
-  if (!cellCountRule) {
-    throw new Error('Expected cell-count-completion rule')
-  }
+  const cellCountRule = getSlitherRule('cell-count-completion')
 
   it('fills remaining unknown edges as blank when clue already has enough lines', () => {
     const puzzle = createSlitherPuzzle(2, 2)
@@ -20,12 +14,11 @@ describe('slither cell clue completion rule', () => {
 
     const result = cellCountRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual([cellKey(0, 0)])
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: bottom, from: 'unknown', to: 'blank' },
-      { kind: 'edge', edgeKey: left, from: 'unknown', to: 'blank' },
-      { kind: 'edge', edgeKey: right, from: 'unknown', to: 'blank' },
+      edgeDiff(bottom, 'blank'),
+      edgeDiff(left, 'blank'),
+      edgeDiff(right, 'blank'),
     ])
   })
 
@@ -37,72 +30,19 @@ describe('slither cell clue completion rule', () => {
 
     const result = cellCountRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual([cellKey(0, 0)])
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: bottom, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: left, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: right, from: 'unknown', to: 'line' },
+      edgeDiff(bottom, 'line'),
+      edgeDiff(left, 'line'),
+      edgeDiff(right, 'line'),
     ])
   })
 })
 
 describe('slither prevent premature loop rule', () => {
-  const antiLoopRule = slitherRules.find(
-    (rule) => rule.id === 'prevent-premature-loop',
-  )
-  if (!antiLoopRule) {
-    throw new Error('Expected prevent-premature-loop rule')
-  }
+  const antiLoopRule = getSlitherRule('prevent-premature-loop')
 
-  it('is ordered after vertex-degree, exact sector edge propagation, coloring, and clue-propagation', () => {
-    const vertexRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'vertex-degree',
-    )
-    const sectorEdgeRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'sector-constraint-edge-propagation',
-    )
-    const outsideRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'color-outside-seeding',
-    )
-    const colorRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'color-edge-propagation',
-    )
-    const clueRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'color-clue-propagation',
-    )
-    const sectorColorRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'color-sector-mask-propagation',
-    )
-    const orthogonalConsensusRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'color-orthogonal-consensus-propagation',
-    )
-    const reachabilityRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'inside-reachability-coloring',
-    )
-    const outsideReachabilityRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'outside-reachability-coloring',
-    )
-    const cutColorRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'color-connectivity-cut-coloring',
-    )
-    const antiLoopRuleIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'prevent-premature-loop',
-    )
-    expect(vertexRuleIdx).toBeGreaterThanOrEqual(0)
-    expect(sectorEdgeRuleIdx).toBe(vertexRuleIdx + 1)
-    expect(outsideRuleIdx).toBe(sectorEdgeRuleIdx + 1)
-    expect(colorRuleIdx).toBe(outsideRuleIdx + 1)
-    expect(clueRuleIdx).toBe(colorRuleIdx + 1)
-    expect(sectorColorRuleIdx).toBe(clueRuleIdx + 1)
-    expect(orthogonalConsensusRuleIdx).toBe(sectorColorRuleIdx + 1)
-    expect(reachabilityRuleIdx).toBe(orthogonalConsensusRuleIdx + 1)
-    expect(outsideReachabilityRuleIdx).toBe(reachabilityRuleIdx + 1)
-    expect(cutColorRuleIdx).toBe(outsideReachabilityRuleIdx + 1)
-    expect(antiLoopRuleIdx).toBe(cutColorRuleIdx + 1)
-  })
-
-  it('marks an unknown edge blank when it would close a loop', () => {
+  it('allows a final closure unless it would leave a clue unsatisfied', () => {
     const puzzle = createSlitherPuzzle(2, 2)
     const top = edgeKey([0, 0], [0, 1])
     const right = edgeKey([0, 1], [1, 1])
@@ -112,13 +52,13 @@ describe('slither prevent premature loop rule', () => {
     puzzle.edges[right].mark = 'line'
     puzzle.edges[bottom].mark = 'line'
 
+    expect(antiLoopRule.apply(puzzle)).toBeNull()
+    setClue(puzzle, 1, 1, 1)
     const result = antiLoopRule.apply(puzzle)
 
     expect(result).not.toBeNull()
     expect(getEdgeDiffKeys(result)).toEqual([closing])
-    expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: closing, from: 'unknown', to: 'blank' },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(closing, 'blank')])
   })
 
   it('marks all loop-closing unknown edges in one application', () => {

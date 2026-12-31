@@ -1,5 +1,6 @@
 import { getCellEdgeKeys, getVertexIncidentEdges, parseCellKey, parseEdgeKey } from '../../../ir/keys'
 import type { EdgeMark, PuzzleIR } from '../../../ir/types'
+import { analyzeSlitherCompletion } from '../completion'
 import type { Rule, RuleApplication } from '../../types'
 import { formatCellLabel, formatEdgeLabel, formatVertexLabel } from './shared'
 
@@ -213,7 +214,7 @@ export const createPreventPrematureLoopRule = (): Rule => ({
         continue
       }
       const [left, right] = parseEdgeKey(edgeKeyValue)
-      union(toVertexIndex(left[0], left[1]), toVertexIndex(right[0], right[1]))
+      union(toVertexIndex(...left), toVertexIndex(...right))
     }
 
     const decidedEdges = new Map<string, EdgeMark>()
@@ -227,6 +228,11 @@ export const createPreventPrematureLoopRule = (): Rule => ({
       if (find(toVertexIndex(left[0], left[1])) !== find(toVertexIndex(right[0], right[1]))) {
         continue
       }
+      const closed = analyzeSlitherCompletion({
+        ...puzzle,
+        edges: { ...puzzle.edges, [edgeKeyValue]: { mark: 'line' } },
+      })
+      if (closed.status === 'solved') continue
       decidedEdges.set(edgeKeyValue, 'blank')
       if (firstExample === null) {
         firstExample = formatEdgeLabel(edgeKeyValue)

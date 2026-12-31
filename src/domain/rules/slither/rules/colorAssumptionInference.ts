@@ -20,7 +20,7 @@ import { buildSlitherInferenceBranch, runTrialUntilFixpoint, type TrialResult } 
 
 const COLOR_ASSUMPTION_MAX_CANDIDATES = 200
 const COLOR_ASSUMPTION_MAX_TRIAL_STEPS = 50
-const COLOR_ASSUMPTION_MAX_MS = 2000
+const COLOR_ASSUMPTION_MAX_MS = 6000
 
 type ColorAssumptionInferenceOptions = {
   maxCandidates?: number

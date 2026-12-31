@@ -1,0 +1,17 @@
+## What it does
+
+Cross out edges in parts of the board that cannot contain the final loop.
+
+## When it triggers
+
+Remove the crossed edges. Look for bridges and for vertices where two
+regions meet at just one point. These separate the graph into blocks.
+A candidate block must contain every drawn line and enough edges around
+each number to supply its clue. Keep all blocks that pass those checks.
+
+## Why it works
+
+A loop cannot use a bridge because it would have to cross it again to
+return. It cannot visit two blocks joined at a single vertex because it
+would have to pass through that vertex twice. The entire loop must fit in
+one block. Any edge outside all remaining candidates can be crossed out.

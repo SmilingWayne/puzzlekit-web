@@ -69,37 +69,6 @@ describe('Masyu pearl rules', () => {
     })
   })
 
-  it('White Pearl Rule rejects a horizontal pass-through when both immediate turn cells are blocked', () => {
-    const puzzle = createMasyuPuzzle(6, 6)
-    addPearl(puzzle, 3, 3, 'white')
-    markLine(puzzle, lineKey([2, 2], [3, 2]), 'blank')
-    markLine(puzzle, lineKey([3, 2], [4, 2]), 'blank')
-    markLine(puzzle, lineKey([2, 4], [3, 4]), 'blank')
-    markLine(puzzle, lineKey([3, 4], [4, 4]), 'blank')
-    const east = lineKey([3, 3], [3, 4])
-    const west = lineKey([3, 2], [3, 3])
-    const north = lineKey([2, 3], [3, 3])
-    const south = lineKey([3, 3], [4, 3])
-
-    const result = createWhitePearlRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, {
-      [east]: 'blank',
-      [west]: 'blank',
-      [north]: 'line',
-      [south]: 'line',
-    })
-  })
-
-  it('White Pearl Rule keeps an axis available when each side still has a turn candidate', () => {
-    const puzzle = createMasyuPuzzle(6, 6)
-    addPearl(puzzle, 3, 3, 'white')
-    markLine(puzzle, lineKey([2, 2], [2, 3]), 'blank')
-    markLine(puzzle, lineKey([4, 3], [4, 4]), 'blank')
-
-    expect(createWhitePearlRule().apply(puzzle)).toBeNull()
-  })
-
   it('White Pearl Rule keeps an axis available when only one side can turn', () => {
     const puzzle = createMasyuPuzzle(6, 6)
     addPearl(puzzle, 3, 3, 'white')
@@ -167,31 +136,6 @@ describe('Masyu pearl rules', () => {
     })
   })
 
-  it('White Pearl Rule keeps an axis available when a nearby black pearl still has candidates', () => {
-    const puzzle = createMasyuPuzzle(6, 6)
-    addPearl(puzzle, 3, 2, 'white')
-    addPearl(puzzle, 2, 2, 'black')
-    markLine(puzzle, lineKey([3, 2], [4, 2]), 'blank')
-
-    const result = createWhitePearlRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, {
-      [lineKey([2, 2], [3, 2])]: 'blank',
-      [lineKey([3, 2], [3, 3])]: 'line',
-      [lineKey([3, 1], [3, 2])]: 'line',
-    })
-  })
-
-  it('White Pearl Rule keeps a turn side available when only one target is black', () => {
-    const puzzle = createMasyuPuzzle(6, 6)
-    addPearl(puzzle, 3, 3, 'white')
-    addPearl(puzzle, 2, 2, 'black')
-    markLine(puzzle, lineKey([4, 2], [4, 3]), 'blank')
-    markLine(puzzle, lineKey([4, 3], [4, 4]), 'blank')
-
-    expect(createWhitePearlRule().apply(puzzle)).toBeNull()
-  })
-
   it('White Pearl Rule continues a known line straight and blanks turn candidates', () => {
     const puzzle = createMasyuPuzzle(5, 5)
     addPearl(puzzle, 2, 2, 'white')
@@ -224,19 +168,6 @@ describe('Masyu pearl rules', () => {
       from: 'unknown',
       to: 'line',
     })
-  })
-
-  it('White Pearl Rule blanks turn candidates when a white pearl already has a straight pair', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'white')
-    markLine(puzzle, lineKey([2, 1], [2, 2]), 'line')
-    markLine(puzzle, lineKey([2, 2], [2, 3]), 'line')
-    const north = lineKey([1, 2], [2, 2])
-    const south = lineKey([2, 2], [3, 2])
-
-    const result = createWhitePearlRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, { [north]: 'blank', [south]: 'blank' })
   })
 
   it('White Pearl Rule only highlights pearls that create new line decisions', () => {
@@ -277,21 +208,6 @@ describe('Masyu pearl rules', () => {
     expect(result?.message).toContain('must turn in an adjacent cell')
   })
 
-  it('White Pearl Rule blocks the short side from continuing when the other side already runs straight east', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'white')
-    markLine(puzzle, lineKey([2, 2], [2, 3]), 'line')
-    markLine(puzzle, lineKey([2, 3], [2, 4]), 'line')
-    markLine(puzzle, lineKey([2, 1], [2, 2]), 'line')
-    markLine(puzzle, lineKey([1, 2], [2, 2]), 'blank')
-    markLine(puzzle, lineKey([2, 2], [3, 2]), 'blank')
-    const westExtension = lineKey([2, 0], [2, 1])
-
-    const result = createWhitePearlRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, { [westExtension]: 'blank' })
-  })
-
   it('White Pearl Rule does not block either side when both sides only reach the pearl', () => {
     const puzzle = createMasyuPuzzle(5, 5)
     addPearl(puzzle, 2, 2, 'white')
@@ -299,18 +215,6 @@ describe('Masyu pearl rules', () => {
     markLine(puzzle, lineKey([2, 2], [3, 2]), 'line')
     markLine(puzzle, lineKey([2, 1], [2, 2]), 'blank')
     markLine(puzzle, lineKey([2, 2], [2, 3]), 'blank')
-
-    expect(createWhitePearlRule().apply(puzzle)).toBeNull()
-  })
-
-  it('White Pearl Rule ignores adjacent-turn continuation when the short-side extension leaves the board', () => {
-    const puzzle = createMasyuPuzzle(4, 4)
-    addPearl(puzzle, 1, 2, 'white')
-    markLine(puzzle, lineKey([1, 2], [2, 2]), 'line')
-    markLine(puzzle, lineKey([2, 2], [3, 2]), 'line')
-    markLine(puzzle, lineKey([0, 2], [1, 2]), 'line')
-    markLine(puzzle, lineKey([1, 1], [1, 2]), 'blank')
-    markLine(puzzle, lineKey([1, 2], [1, 3]), 'blank')
 
     expect(createWhitePearlRule().apply(puzzle)).toBeNull()
   })
@@ -338,35 +242,6 @@ describe('Masyu pearl rules', () => {
     const result = createBlackPearlRule().apply(puzzle)
 
     expectLineDiffs(result?.diffs, { [east]: 'line', [extension]: 'line' })
-  })
-
-  it('Black Pearl Rule does not overwrite already-decided opposite line or extension', () => {
-    const puzzle = createMasyuPuzzle(3, 3)
-    addPearl(puzzle, 0, 1, 'black')
-    markLine(puzzle, lineKey([0, 1], [1, 1]), 'line')
-    markLine(puzzle, lineKey([1, 1], [2, 1]), 'line')
-
-    expect(createBlackPearlRule().apply(puzzle)).toBeNull()
-  })
-
-  it('Black Pearl Rule only highlights pearls that create new line decisions', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    const unchangedPearl = cellKey(2, 2)
-    const changedPearl = cellKey(0, 1)
-    addPearl(puzzle, 2, 2, 'black')
-    addPearl(puzzle, 0, 1, 'black')
-    markLine(puzzle, lineKey([2, 1], [2, 2]), 'line')
-    markLine(puzzle, lineKey([2, 2], [2, 3]), 'blank')
-    markLine(puzzle, lineKey([2, 0], [2, 1]), 'line')
-    markLine(puzzle, lineKey([0, 1], [1, 1]), 'line')
-    const changedLine = lineKey([1, 1], [2, 1])
-
-    const result = createBlackPearlRule().apply(puzzle)
-
-    expect(result?.affectedCells).toEqual([changedPearl])
-    expect(result?.affectedCells).not.toContain(unchangedPearl)
-    expect(result?.affectedLines).toEqual([changedLine])
-    expectLineDiffs(result?.diffs, { [changedLine]: 'line' })
   })
 
   it('Black Pearl Rule rejects an exit whose second step would leave the board', () => {

@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { cellKey, lineKey, tileKey } from '../../../ir/keys'
 import type { LineMark, PuzzleIR } from '../../../ir/types'
-import type { RuleDiff } from '../../types'
+import type { Rule, RuleDiff } from '../../types'
 
 export const markLine = (
   puzzle: PuzzleIR,
@@ -55,4 +55,44 @@ export const expectLineDiffs = (
       ]),
     ),
   ).toEqual(expected)
+}
+
+export const forceTrialLines = (trigger: string, lines: string[]): Rule => ({
+  id: 'test-force-lines',
+  name: 'Force trial lines',
+  apply(trial) {
+    if (
+      trial.lines[trigger].mark !== 'line' ||
+      lines.some((key) => trial.lines[key].mark !== 'unknown')
+    )
+      return null
+    return {
+      message: 'Force trial lines',
+      diffs: lines.map((lineKey) => ({
+        kind: 'line',
+        lineKey,
+        from: 'unknown',
+        to: 'line',
+      })),
+      affectedCells: [],
+      affectedLines: lines,
+    }
+  },
+})
+
+export const markRectLoop = (
+  puzzle: PuzzleIR,
+  top: number,
+  left: number,
+  bottom: number,
+  right: number,
+): void => {
+  for (let col = left; col < right; col += 1) {
+    markLine(puzzle, lineKey([top, col], [top, col + 1]), 'line')
+    markLine(puzzle, lineKey([bottom, col], [bottom, col + 1]), 'line')
+  }
+  for (let row = top; row < bottom; row += 1) {
+    markLine(puzzle, lineKey([row, left], [row + 1, left]), 'line')
+    markLine(puzzle, lineKey([row, right], [row + 1, right]), 'line')
+  }
 }

@@ -602,6 +602,26 @@ dialog select,
   line-height: 1.6;
   color: #415461;
 }
+.parity-proof {
+  font-size: 14px;
+}
+.parity-proof > p {
+  font-size: 13px;
+}
+.parity-proof section {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.parity-proof strong {
+  color: var(--accent);
+  font-weight: 650;
+}
+.parity-proof section p {
+  margin: 5px 0 0;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
 .current .summary,
 .learn {
   font-size: 13px;

@@ -1,23 +1,32 @@
-import { describe, expect, it } from 'vitest'
-import { deterministicSlitherRules } from '../rules'
+import { expect, it } from 'vitest'
+import { deterministicSlitherRules, slitherRules } from '../rules'
 
-describe('slither deterministic rule order', () => {
-  it('prioritizes exact sector edge propagation before color and sector inference rules', () => {
-    const edgePropagationIdx = deterministicSlitherRules.findIndex(
-      (rule) => rule.id === 'sector-constraint-edge-propagation',
-    )
-    const vertexDegreeIdx = deterministicSlitherRules.findIndex(
-      (rule) => rule.id === 'vertex-degree',
-    )
-    const colorOutsideIdx = deterministicSlitherRules.findIndex(
-      (rule) => rule.id === 'color-outside-seeding',
-    )
-    const sectorInferenceIdx = deterministicSlitherRules.findIndex(
-      (rule) => rule.id === 'sector-inference',
-    )
+it('runs vertex and sector constraints before coloring, loop prevention and sector inference', () => {
+  const ids = deterministicSlitherRules.map((rule) => rule.id)
+  const start = ids.indexOf('vertex-degree')
+  expect(start).toBeGreaterThanOrEqual(0)
+  const ordered = [
+    'vertex-degree',
+    'sector-constraint-edge-propagation',
+    'color-outside-seeding',
+    'color-edge-propagation',
+    'color-clue-propagation',
+    'color-sector-mask-propagation',
+    'color-orthogonal-consensus-propagation',
+    'inside-reachability-coloring',
+    'outside-reachability-coloring',
+    'color-connectivity-cut-coloring',
+    'prevent-premature-loop',
+  ]
+  expect(ids.slice(start, start + ordered.length)).toEqual(ordered)
+  expect(ids.indexOf('sector-inference')).toBeGreaterThan(start + 1)
+})
 
-    expect(edgePropagationIdx).toBeGreaterThan(vertexDegreeIdx)
-    expect(edgePropagationIdx).toBeLessThan(colorOutsideIdx)
-    expect(edgePropagationIdx).toBeLessThan(sectorInferenceIdx)
-  })
+it('runs bounded inference after deterministic Slitherlink rules', () => {
+  expect(slitherRules.map((rule) => rule.id)).toEqual([
+    ...deterministicSlitherRules.map((rule) => rule.id),
+    'color-assumption-inference',
+    'sector-parity-inference',
+    'strong-inference',
+  ])
 })

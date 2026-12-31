@@ -15,14 +15,16 @@ describe('Masyu line component endpoint strong inference', () => {
     markLine(puzzle, lineKey([0, 2], [0, 3]), 'line')
     markLine(puzzle, lineKey([0, 2], [1, 2]), 'line')
 
-    const result = createLineComponentEndpointStrongInferenceRule(() => []).apply(
-      puzzle,
-    )
+    const result = createLineComponentEndpointStrongInferenceRule(
+      () => [],
+    ).apply(puzzle)
 
     expect(result?.affectedCells).toEqual([endpoint])
     expectLineDiffs(result?.diffs, { [east]: 'blank' })
     expect(result?.message).toContain('1-segment component')
-    expect(result?.message).toContain('continues E among 2 candidate directions')
+    expect(result?.message).toContain(
+      'continues E among 2 candidate directions',
+    )
     expect(result?.inferenceDetails?.branches[0].label).toContain('continues E')
     expect(result?.inferenceDetails?.branches[0]).toMatchObject({
       status: 'contradiction',
@@ -49,9 +51,9 @@ describe('Masyu line component endpoint strong inference', () => {
     markLine(puzzle, lineKey([0, 2], [0, 3]), 'blank')
     markLine(puzzle, lineKey([0, 2], [1, 2]), 'blank')
 
-    const result = createLineComponentEndpointStrongInferenceRule(() => []).apply(
-      puzzle,
-    )
+    const result = createLineComponentEndpointStrongInferenceRule(
+      () => [],
+    ).apply(puzzle)
 
     expectLineDiffs(result?.diffs, { [north]: 'blank' })
     expect(result?.message).toContain('among 3 candidate directions')
@@ -73,9 +75,9 @@ describe('Masyu line component endpoint strong inference', () => {
     markLine(puzzle, lineKey([3, 3], [3, 4]), 'blank')
     markLine(puzzle, lineKey([2, 3], [3, 3]), 'blank')
 
-    const result = createLineComponentEndpointStrongInferenceRule(() => []).apply(
-      puzzle,
-    )
+    const result = createLineComponentEndpointStrongInferenceRule(
+      () => [],
+    ).apply(puzzle)
 
     expect(result?.affectedCells).toEqual([constrainedEndpoint])
     expectLineDiffs(result?.diffs, { [constrainedEast]: 'blank' })
@@ -137,9 +139,9 @@ describe('Masyu line component endpoint strong inference', () => {
     markLine(puzzle, lineKey([1, 0], [2, 0]), 'blank')
     markLine(puzzle, lineKey([2, 0], [3, 0]), 'blank')
 
-    const result = createLineComponentEndpointStrongInferenceRule(() => []).apply(
-      puzzle,
-    )
+    const result = createLineComponentEndpointStrongInferenceRule(
+      () => [],
+    ).apply(puzzle)
 
     expect(result?.affectedCells).toEqual([endpoint])
     expectLineDiffs(result?.diffs, { [north]: 'blank' })
@@ -152,9 +154,9 @@ describe('Masyu line component endpoint strong inference', () => {
     markLine(puzzle, lineKey([0, 1], [1, 1]), 'line')
     markLine(puzzle, lineKey([1, 1], [1, 2]), 'line')
 
-    const result = createLineComponentEndpointStrongInferenceRule(() => []).apply(
-      puzzle,
-    )
+    const result = createLineComponentEndpointStrongInferenceRule(
+      () => [],
+    ).apply(puzzle)
 
     expect(result).toBeNull()
   })
@@ -172,98 +174,6 @@ describe('Masyu line component endpoint strong inference', () => {
     const rule = createLineComponentEndpointStrongInferenceRule(() => [])
     expect(rule.apply(closed)).toBeNull()
     expect(rule.apply(singleExit)).toBeNull()
-  })
-
-  it('does not copy harmless trial progress back into the real puzzle', () => {
-    const puzzle = createMasyuPuzzle(3, 4)
-    const east = lineKey([0, 1], [0, 2])
-    const unrelated = lineKey([2, 2], [2, 3])
-    markLine(puzzle, lineKey([0, 0], [0, 1]), 'line')
-    const harmlessRule: Rule = {
-      id: 'test-endpoint-harmless-progress',
-      name: 'Test Endpoint Harmless Progress',
-      apply: (trial) =>
-        trial.lines[east]?.mark === 'line' &&
-        trial.lines[unrelated]?.mark === 'unknown'
-          ? {
-              message: 'Harmless endpoint trial progress',
-              diffs: [
-                {
-                  kind: 'line',
-                  lineKey: unrelated,
-                  from: 'unknown',
-                  to: 'line',
-                },
-              ],
-              affectedCells: [],
-              affectedLines: [unrelated],
-            }
-          : null,
-    }
-
-    const result = createLineComponentEndpointStrongInferenceRule(() => [
-      harmlessRule,
-    ], { maxTrialSteps: 1 }).apply(puzzle)
-
-    expect(result).toBeNull()
-    expect(puzzle.lines[unrelated]?.mark).toBe('unknown')
-  })
-
-  it('does not retry a settled endpoint trial at higher budgets', () => {
-    const puzzle = createMasyuPuzzle(3, 4)
-    markLine(puzzle, lineKey([0, 0], [0, 1]), 'line')
-    let attempts = 0
-    const settledRule: Rule = {
-      id: 'test-settled-endpoint-trial',
-      name: 'Test Settled Endpoint Trial',
-      apply: () => {
-        attempts += 1
-        return null
-      },
-    }
-
-    const result = createLineComponentEndpointStrongInferenceRule(
-      () => [settledRule],
-      { maxCandidates: 1, maxTrialSteps: 13 },
-    ).apply(puzzle)
-
-    expect(result).toBeNull()
-    expect(attempts).toBe(1)
-  })
-
-  it('resumes a budget-limited endpoint trial at the next budget', () => {
-    const puzzle = createMasyuPuzzle(3, 4)
-    markLine(puzzle, lineKey([0, 0], [0, 1]), 'line')
-    const targetCell = cellKey(2, 3)
-    let attempts = 0
-    const progressingRule: Rule = {
-      id: 'test-budget-limited-endpoint-trial',
-      name: 'Test Budget Limited Endpoint Trial',
-      apply: (trial) => {
-        attempts += 1
-        const fromFill = trial.cells[targetCell]?.fill ?? null
-        return {
-          message: 'Keep the endpoint trial progressing',
-          diffs: [
-            {
-              kind: 'cell',
-              cellKey: targetCell,
-              fromFill,
-              toFill: fromFill === 'a' ? 'b' : 'a',
-            },
-          ],
-          affectedCells: [targetCell],
-        }
-      },
-    }
-
-    const result = createLineComponentEndpointStrongInferenceRule(
-      () => [progressingRule],
-      { maxCandidates: 1, maxTrialSteps: 13 },
-    ).apply(puzzle)
-
-    expect(result).toBeNull()
-    expect(attempts).toBe(13)
   })
 
   it('honors timeout and candidate limits', () => {

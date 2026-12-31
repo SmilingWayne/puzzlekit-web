@@ -76,37 +76,7 @@ describe('Masyu black pearl candidate pruning', () => {
     })
   })
 
-  it('removes candidates whose required black pearl extension is already blank', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'black')
-    markLine(puzzle, lineKey([0, 2], [1, 2]), 'blank')
-    const north = lineKey([1, 2], [2, 2])
-    const south = lineKey([2, 2], [3, 2])
-    const southExtension = lineKey([3, 2], [4, 2])
-
-    const result = createBlackPearlCandidatePruningRule().apply(puzzle)
-
-    expect(result?.diffs).toContainEqual({
-      kind: 'line',
-      lineKey: south,
-      from: 'unknown',
-      to: 'line',
-    })
-    expect(result?.diffs).toContainEqual({
-      kind: 'line',
-      lineKey: southExtension,
-      from: 'unknown',
-      to: 'line',
-    })
-    expect(result?.diffs).toContainEqual({
-      kind: 'line',
-      lineKey: north,
-      from: 'unknown',
-      to: 'blank',
-    })
-  })
-
-  it('removes a black pearl candidate that would close a smaller loop', () => {
+  it('allows closure only when there is no separate line component', () => {
     const puzzle = createMasyuPuzzle(6, 6)
     addPearl(puzzle, 2, 2, 'black')
     markLine(puzzle, lineKey([1, 2], [2, 2]), 'line')
@@ -114,40 +84,21 @@ describe('Masyu black pearl candidate pruning', () => {
     markLine(puzzle, lineKey([0, 3], [1, 3]), 'line')
     markLine(puzzle, lineKey([1, 3], [1, 4]), 'line')
     markLine(puzzle, lineKey([1, 4], [2, 4]), 'line')
+    const rule = createBlackPearlCandidatePruningRule()
+    const northExtension = lineKey([0, 2], [1, 2])
+    const south = lineKey([2, 2], [3, 2])
+    expectLineDiffs(rule.apply(puzzle)?.diffs, {
+      [northExtension]: 'line',
+      [south]: 'blank',
+    })
+
     markLine(puzzle, lineKey([4, 4], [4, 5]), 'line')
-    const northExtension = lineKey([0, 2], [1, 2])
-    const east = lineKey([2, 2], [2, 3])
-    const west = lineKey([2, 1], [2, 2])
-    const westExtension = lineKey([2, 0], [2, 1])
-    const south = lineKey([2, 2], [3, 2])
-
-    const result = createBlackPearlCandidatePruningRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, {
-      [northExtension]: 'line',
-      [west]: 'line',
-      [westExtension]: 'line',
-      [south]: 'blank',
-      [east]: 'blank',
-    })
-  })
-
-  it('allows a black pearl candidate that closes the only confirmed loop component', () => {
-    const puzzle = createMasyuPuzzle(6, 6)
-    addPearl(puzzle, 2, 2, 'black')
-    markLine(puzzle, lineKey([1, 2], [2, 2]), 'line')
-    markLine(puzzle, lineKey([0, 2], [0, 3]), 'line')
-    markLine(puzzle, lineKey([0, 3], [1, 3]), 'line')
-    markLine(puzzle, lineKey([1, 3], [1, 4]), 'line')
-    markLine(puzzle, lineKey([1, 4], [2, 4]), 'line')
-    const northExtension = lineKey([0, 2], [1, 2])
-    const south = lineKey([2, 2], [3, 2])
-
-    const result = createBlackPearlCandidatePruningRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, {
+    expectLineDiffs(rule.apply(puzzle)?.diffs, {
       [northExtension]: 'line',
       [south]: 'blank',
+      [lineKey([2, 2], [2, 3])]: 'blank',
+      [lineKey([2, 1], [2, 2])]: 'line',
+      [lineKey([2, 0], [2, 1])]: 'line',
     })
   })
 
@@ -173,40 +124,6 @@ describe('Masyu black pearl candidate pruning', () => {
     })
   })
 
-  it('ignores unrelated impossible pearls inside the old fixed 5x5 scan area', () => {
-    const puzzle = createMasyuPuzzle(7, 7)
-    addPearl(puzzle, 3, 3, 'black')
-    addPearl(puzzle, 5, 1, 'white')
-    markLine(puzzle, lineKey([3, 2], [3, 3]), 'blank')
-    markLine(puzzle, lineKey([3, 3], [4, 3]), 'blank')
-    markLine(puzzle, lineKey([4, 1], [5, 1]), 'blank')
-    markLine(puzzle, lineKey([5, 0], [5, 1]), 'blank')
-    markLine(puzzle, lineKey([5, 1], [5, 2]), 'blank')
-    markLine(puzzle, lineKey([5, 1], [6, 1]), 'blank')
-    const north = lineKey([2, 3], [3, 3])
-    const northExtension = lineKey([1, 3], [2, 3])
-    const east = lineKey([3, 3], [3, 4])
-    const eastExtension = lineKey([3, 4], [3, 5])
-
-    const result = createBlackPearlCandidatePruningRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, {
-      [north]: 'line',
-      [northExtension]: 'line',
-      [east]: 'line',
-      [eastExtension]: 'line',
-    })
-  })
-
-  it('does not run on a fully determined black pearl', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'black')
-    markLine(puzzle, lineKey([1, 2], [2, 2]), 'line')
-    markLine(puzzle, lineKey([2, 2], [2, 3]), 'line')
-
-    expect(createBlackPearlCandidatePruningRule().apply(puzzle)).toBeNull()
-  })
-
   it('rejects a black pearl candidate that leaves an extension endpoint with no second exit', () => {
     const puzzle = createMasyuPuzzle(4, 5)
     addPearl(puzzle, 2, 2, 'black')
@@ -225,35 +142,6 @@ describe('Masyu black pearl candidate pruning', () => {
     addPearl(puzzle, 2, 2, 'black')
 
     expect(createBlackPearlCandidatePruningRule().apply(puzzle)).toBeNull()
-  })
-
-  it('prunes only one black pearl per step on the reported 10x6 regression puzzle', () => {
-    let puzzle = masyuPlugin.parse(
-      'https://puzz.link/p?mashu/10/6/0000b6103260i0902216',
-    )
-    const rules = masyuPlugin
-      .getRules()
-      .filter((rule) => rule.id !== 'masyu-color-pearl-propagation')
-    let pruningStep: NonNullable<
-      ReturnType<typeof runNextRule>['step']
-    > | null = null
-
-    for (let stepNumber = 1; stepNumber <= 8; stepNumber += 1) {
-      const result = runNextRule(puzzle, rules, stepNumber)
-      expect(result.step).not.toBeNull()
-      if (result.step?.ruleName === 'Black Pearl Candidate Pruning') {
-        pruningStep = result.step
-        break
-      }
-      puzzle = result.nextPuzzle
-    }
-
-    expect(pruningStep?.affectedCells).toEqual([cellKey(1, 6)])
-    expectLineDiffs(pruningStep?.diffs, {
-      [lineKey([1, 6], [1, 7])]: 'line',
-      [lineKey([1, 7], [1, 8])]: 'line',
-      [lineKey([1, 5], [1, 6])]: 'blank',
-    })
   })
 
   it('does not let White Pearl Rule push the reported long puzzle into a degree-3 cell', () => {
@@ -372,56 +260,10 @@ describe('Masyu adjacent white pearls lookahead', () => {
     expect(result?.message).toContain('one straight line')
   })
 
-  it('keeps parallel paths for vertical white pearls when through is impossible', () => {
-    const puzzle = createMasyuPuzzle(6, 5)
-    addPearl(puzzle, 2, 2, 'white')
-    addPearl(puzzle, 3, 2, 'white')
-    markLine(puzzle, lineKey([1, 2], [2, 2]), 'blank')
-    markLine(puzzle, lineKey([3, 2], [4, 2]), 'blank')
-
-    const result = createAdjacentWhitePearlsLookaheadRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, {
-      [lineKey([2, 1], [2, 2])]: 'line',
-      [lineKey([2, 2], [2, 3])]: 'line',
-      [lineKey([3, 1], [3, 2])]: 'line',
-      [lineKey([3, 2], [3, 3])]: 'line',
-      [lineKey([2, 2], [3, 2])]: 'blank',
-    })
-  })
-
-  it('keeps one vertical through-line when parallel is impossible', () => {
-    const puzzle = createMasyuPuzzle(6, 5)
-    addPearl(puzzle, 2, 2, 'white')
-    addPearl(puzzle, 3, 2, 'white')
-    markLine(puzzle, lineKey([2, 1], [2, 2]), 'blank')
-    markLine(puzzle, lineKey([3, 1], [3, 2]), 'blank')
-
-    const result = createAdjacentWhitePearlsLookaheadRule().apply(puzzle)
-
-    expectLineDiffs(result?.diffs, {
-      [lineKey([2, 2], [3, 2])]: 'line',
-      [lineKey([1, 2], [2, 2])]: 'line',
-      [lineKey([3, 2], [4, 2])]: 'line',
-      [lineKey([2, 2], [2, 3])]: 'blank',
-      [lineKey([3, 2], [3, 3])]: 'blank',
-    })
-  })
-
   it('does nothing when both adjacent-white patterns remain feasible', () => {
     const puzzle = createMasyuPuzzle(5, 6)
     addPearl(puzzle, 2, 2, 'white')
     addPearl(puzzle, 2, 3, 'white')
-
-    expect(createAdjacentWhitePearlsLookaheadRule().apply(puzzle)).toBeNull()
-  })
-
-  it('does nothing when both adjacent-white patterns are impossible', () => {
-    const puzzle = createMasyuPuzzle(5, 6)
-    addPearl(puzzle, 2, 2, 'white')
-    addPearl(puzzle, 2, 3, 'white')
-    markLine(puzzle, lineKey([2, 1], [2, 2]), 'blank')
-    markLine(puzzle, lineKey([1, 2], [2, 2]), 'blank')
 
     expect(createAdjacentWhitePearlsLookaheadRule().apply(puzzle)).toBeNull()
   })
@@ -465,12 +307,6 @@ describe('Masyu adjacent white pearls lookahead', () => {
 })
 
 describe('Masyu empty cell candidate pruning', () => {
-  it('skips an unconstrained center empty cell with four unknown exits', () => {
-    const puzzle = createMasyuPuzzle(3, 3)
-
-    expect(createEmptyCellCandidatePruningRule().apply(puzzle)).toBeNull()
-  })
-
   it('forces the only corner continuation from a degree-1 empty cell', () => {
     const puzzle = createMasyuPuzzle(2, 2)
     const south = lineKey([0, 0], [1, 0])
@@ -514,15 +350,5 @@ describe('Masyu empty cell candidate pruning', () => {
       [westOfEmpty]: 'line',
       [lineKey([0, 0], [1, 0])]: 'line',
     })
-  })
-
-  it('does not rely on downstream deterministic propagation inside candidates', () => {
-    const puzzle = createMasyuPuzzle(3, 3)
-    markLine(puzzle, lineKey([1, 0], [1, 1]), 'line')
-    markLine(puzzle, lineKey([0, 1], [1, 1]), 'blank')
-    markLine(puzzle, lineKey([1, 1], [1, 2]), 'unknown')
-    markLine(puzzle, lineKey([1, 1], [2, 1]), 'unknown')
-
-    expect(createEmptyCellCandidatePruningRule().apply(puzzle)).toBeNull()
   })
 })

@@ -9,12 +9,9 @@ import {
 import { applyEdgeAssumption, buildSlitherInferenceBranch, runTrialUntilFixpoint, type TrialResult } from './trial'
 import { formatEdgeLabel, formatSectorKeyLabel, formatVertexLabel } from './shared'
 
-// const STRONG_MAX_CANDIDATES = 1000
-// const STRONG_MAX_TRIAL_STEPS = 2000
-// const STRONG_MAX_MS = 1000
 const STRONG_MAX_CANDIDATES = 200
 const STRONG_MAX_TRIAL_STEPS = 50
-const STRONG_MAX_MS = 3000
+const STRONG_MAX_MS = 9000
 
 type StrongInferenceOptions = {
   maxCandidates?: number

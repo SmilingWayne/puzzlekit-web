@@ -68,12 +68,30 @@ export function ExplanationPanel({
             ))}
           </details>
         )}
-        <p>
-          {step?.message ??
-            (back
-              ? 'The board before the main deduction.'
-              : 'Press Play to follow each deduction, or use Next to take one step at a time.')}
-        </p>
+        {step?.ruleId === 'clue-parity' ? (
+          <div className="parity-proof">
+            {step.message.split('\n\n').map((part, i) => {
+              const [title, ...reasons] = part.split('\n')
+              return reasons.length ? (
+                <section key={i}>
+                  <strong>{title}</strong>
+                  {reasons.map((reason, j) => (
+                    <p key={j}>{reason}</p>
+                  ))}
+                </section>
+              ) : (
+                <p key={i}>{title}</p>
+              )
+            })}
+          </div>
+        ) : (
+          <p>
+            {step?.message ??
+              (back
+                ? 'The board before the main deduction.'
+                : 'Press Play to follow each deduction, or use Next to take one step at a time.')}
+          </p>
+        )}
 
         {article?.status === 'documented' && (
           <Link className="learn" to={getRuleDocPath(pluginId, article.ruleId)}>

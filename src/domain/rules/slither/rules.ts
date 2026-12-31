@@ -1,4 +1,6 @@
 import type { Rule } from '../types'
+import { clueParityRule } from './rules/clueParity'
+import { loopBlocksRule } from './rules/loopBlocks'
 import {
   createColorCluePropagationRule,
   createColorConnectivityCutColoringRule,
@@ -53,6 +55,8 @@ export const deterministicSlitherRules: Rule[] = [
   // createSectorConstraintEdgePropagationRule(),
   createVertexOnlyOneNonSectorBalanceRule(),
   createSectorNotOneClueTwoPropagationRule(),
+  clueParityRule,
+  loopBlocksRule,
 ]
 
 export const slitherRules: Rule[] = [

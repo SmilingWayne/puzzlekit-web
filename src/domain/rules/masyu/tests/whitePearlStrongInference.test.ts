@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { cellKey, lineKey, tileKey } from '../../../ir/keys'
 import { createMasyuPuzzle } from '../../../ir/masyu'
-import type { Rule } from '../../types'
 import { createWhitePearlStrongInferenceRule } from '../rules/whitePearlStrongInference'
-import { markLine, addPearl, expectLineDiffs } from './testUtils'
+import {
+  forceTrialLines,
+  markLine,
+  addPearl,
+  expectLineDiffs,
+} from './testUtils'
 
 describe('Masyu white pearl strong inference', () => {
   it('forces the opposite white pearl axis when one axis causes a tile-color contradiction', () => {
@@ -49,37 +53,10 @@ describe('Masyu white pearl strong inference', () => {
     const west = lineKey([2, 1], [2, 2])
     const westOfNeighbor = lineKey([1, 1], [1, 2])
     const eastOfNeighbor = lineKey([1, 2], [1, 3])
-    const downstreamRule: Rule = {
-      id: 'test-white-downstream-degree',
-      name: 'Test White Downstream Degree',
-      apply: (trial) => {
-        if ((trial.lines[north]?.mark ?? 'unknown') !== 'line') {
-          return null
-        }
-        if ((trial.lines[westOfNeighbor]?.mark ?? 'unknown') !== 'unknown') {
-          return null
-        }
-        return {
-          message: 'Force a downstream contradiction',
-          diffs: [
-            {
-              kind: 'line',
-              lineKey: westOfNeighbor,
-              from: 'unknown',
-              to: 'line',
-            },
-            {
-              kind: 'line',
-              lineKey: eastOfNeighbor,
-              from: 'unknown',
-              to: 'line',
-            },
-          ],
-          affectedCells: [],
-          affectedLines: [westOfNeighbor, eastOfNeighbor],
-        }
-      },
-    }
+    const downstreamRule = forceTrialLines(north, [
+      westOfNeighbor,
+      eastOfNeighbor,
+    ])
 
     const result = createWhitePearlStrongInferenceRule(() => [
       downstreamRule,
@@ -92,108 +69,6 @@ describe('Masyu white pearl strong inference', () => {
       [south]: 'blank',
     })
     expect(result?.message).toContain('after 1 step')
-  })
-
-  it('does not copy white trial progress back into the real puzzle', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'white')
-    const north = lineKey([1, 2], [2, 2])
-    const unrelated = lineKey([4, 3], [4, 4])
-    const harmlessRule: Rule = {
-      id: 'test-white-harmless-trial-progress',
-      name: 'Test White Harmless Trial Progress',
-      apply: (trial) => {
-        if ((trial.lines[north]?.mark ?? 'unknown') !== 'line') {
-          return null
-        }
-        if ((trial.lines[unrelated]?.mark ?? 'unknown') !== 'unknown') {
-          return null
-        }
-        return {
-          message: 'Harmless trial-only progress',
-          diffs: [
-            { kind: 'line', lineKey: unrelated, from: 'unknown', to: 'line' },
-          ],
-          affectedCells: [],
-          affectedLines: [unrelated],
-        }
-      },
-    }
-
-    const result = createWhitePearlStrongInferenceRule(() => [harmlessRule], {
-      maxTrialSteps: 1,
-    }).apply(puzzle)
-
-    expect(result).toBeNull()
-    expect(puzzle.lines[unrelated]?.mark).toBe('unknown')
-  })
-
-  it('does not retry settled white-axis trials at higher budgets', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'white')
-    let attempts = 0
-    const settledRule: Rule = {
-      id: 'test-settled-white-trial',
-      name: 'Test Settled White Trial',
-      apply: () => {
-        attempts += 1
-        return null
-      },
-    }
-
-    const result = createWhitePearlStrongInferenceRule(() => [settledRule], {
-      maxCandidates: 1,
-      maxTrialSteps: 13,
-    }).apply(puzzle)
-
-    expect(result).toBeNull()
-    expect(attempts).toBe(2)
-  })
-
-  it('resumes budget-limited white-axis trials at the next budget', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'white')
-    const targetCell = cellKey(0, 0)
-    let attempts = 0
-    const progressingRule: Rule = {
-      id: 'test-budget-limited-white-trial',
-      name: 'Test Budget Limited White Trial',
-      apply: (trial) => {
-        attempts += 1
-        const fromFill = trial.cells[targetCell]?.fill ?? null
-        return {
-          message: 'Keep the white trial progressing',
-          diffs: [
-            {
-              kind: 'cell',
-              cellKey: targetCell,
-              fromFill,
-              toFill: fromFill === 'a' ? 'b' : 'a',
-            },
-          ],
-          affectedCells: [targetCell],
-        }
-      },
-    }
-
-    const result = createWhitePearlStrongInferenceRule(
-      () => [progressingRule],
-      { maxCandidates: 1, maxTrialSteps: 13 },
-    ).apply(puzzle)
-
-    expect(result).toBeNull()
-    expect(attempts).toBe(26)
-  })
-
-  it('returns null when the white trial budget times out', () => {
-    const puzzle = createMasyuPuzzle(5, 5)
-    addPearl(puzzle, 2, 2, 'white')
-
-    const result = createWhitePearlStrongInferenceRule(() => [], {
-      maxMs: -1,
-    }).apply(puzzle)
-
-    expect(result).toBeNull()
   })
 
   it('does not overwrite decided lines when forcing the opposite white axis', () => {

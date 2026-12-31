@@ -11,7 +11,7 @@ import { formatEdgeLabel, formatSectorKeyLabel } from './shared'
 
 const SECTOR_PARITY_MAX_CANDIDATES = 200
 const SECTOR_PARITY_MAX_TRIAL_STEPS = 50
-const SECTOR_PARITY_MAX_MS = 2000
+const SECTOR_PARITY_MAX_MS = 6000
 
 type SectorParityInferenceOptions = {
   maxCandidates?: number

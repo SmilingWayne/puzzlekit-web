@@ -14,6 +14,8 @@ import ColorOrthogonalConsensusPropagationRuleDoc from '../../../docs/content/sl
 import ColorConnectivityCutColoringRuleDoc from '../../../docs/content/slitherlink/rules/color-connectivity-cut-coloring.mdx'
 import InsideReachabilityColoringRuleDoc from '../../../docs/content/slitherlink/rules/inside-reachability-coloring.mdx'
 import OutsideReachabilityColoringRuleDoc from '../../../docs/content/slitherlink/rules/outside-reachability-coloring.mdx'
+import ClueParityRuleDoc from '../../../docs/content/slitherlink/rules/clue-parity.mdx'
+import LoopBlocksRuleDoc from '../../../docs/content/slitherlink/rules/loop-blocks.mdx'
 import PreventPrematureLoopRuleDoc from '../../../docs/content/slitherlink/rules/prevent-premature-loop.mdx'
 import SectorConstraintEdgePropagationRuleDoc from '../../../docs/content/slitherlink/rules/sector-constraint-edge-propagation.mdx'
 import SectorDiagonalSharedVertexPropagationRuleDoc from '../../../docs/content/slitherlink/rules/sector-diagonal-shared-vertex-propagation.mdx'
@@ -142,10 +144,18 @@ const documentedContent: Record<
     summary:
       'Colors connectivity bottlenecks and line-separated pockets to keep inside and outside each connected.',
   },
+  'slitherlink:clue-parity': {
+    content: ClueParityRuleDoc,
+    summary: 'Combines even and odd clue counts to determine lines and crosses.',
+  },
+  'slitherlink:loop-blocks': {
+    content: LoopBlocksRuleDoc,
+    summary: 'Removes edges outside every block that could contain the whole loop.',
+  },
   'slitherlink:prevent-premature-loop': {
     content: PreventPrematureLoopRuleDoc,
     summary:
-      'Crosses out unknown edges that would close a smaller loop while other confirmed lines remain outside it.',
+      'Rules out closures that leave other lines disconnected or clues unsatisfied.',
   },
   'slitherlink:vertex-candidate-edge-pruning': {
     content: VertexCandidateEdgePruningRuleDoc,

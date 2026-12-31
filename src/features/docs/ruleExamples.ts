@@ -1,4 +1,10 @@
-import { cellKey, edgeKey, lineKey, sectorKey } from '../../domain/ir/keys'
+import {
+  cellKey,
+  edgeKey,
+  getCellEdgeKeys,
+  lineKey,
+  sectorKey,
+} from '../../domain/ir/keys'
 import { createMasyuPuzzle } from '../../domain/ir/masyu'
 import { createSlitherPuzzle } from '../../domain/ir/slither'
 import {
@@ -223,6 +229,7 @@ const createAdjacentThreesExample = (): RuleExampleData => {
   return example({
     id: 'horizontal-pair',
     puzzle,
+    before: [{ kind: 'edge', edgeKey: '0,0-0,1', from: 'unknown', to: 'line' }],
     after: [
       { kind: 'edge', edgeKey: left, from: 'unknown', to: 'line' },
       { kind: 'edge', edgeKey: shared, from: 'unknown', to: 'line' },
@@ -231,7 +238,7 @@ const createAdjacentThreesExample = (): RuleExampleData => {
       { kind: 'edge', edgeKey: sharedBelow, from: 'unknown', to: 'blank' },
     ],
     explanation:
-      'Adjacent 3s force every perpendicular edge to be a line and cross out both straight extensions of their shared edge. The vertical pattern is the rotated equivalent, and longer runs apply the same deduction pairwise.',
+      'The drawn line in the corner rules out a six-edge loop around the pair. Draw the shared edge and both ends, then cross out the straight extensions.',
   })
 }
 
@@ -1800,7 +1807,7 @@ const createPreventPrematureLoopExample = (): RuleExampleData => {
   const right = edgeKey([1, 1], [2, 1])
   const bottom = edgeKey([2, 0], [2, 1])
   const closing = edgeKey([1, 0], [2, 0])
-  const other = edgeKey([3, 2], [3, 6])
+  const other = edgeKey([3, 2], [3, 3])
 
   return example({
     id: 'closing-edge-blank',
@@ -1813,9 +1820,52 @@ const createPreventPrematureLoopExample = (): RuleExampleData => {
     ],
     after: [{ kind: 'edge', edgeKey: closing, from: 'unknown', to: 'blank' }],
     explanation:
-      'The three drawn edges already connect both endpoints through another path, the remaining edge would close a smaller loop, considering we have another known lines.',
+      'Closing the path would leave the bottom line outside the loop.',
   })
 }
+
+const createClueParityExample = (): RuleExampleData => {
+  const puzzle = createSlitherPuzzle(4, 3)
+  for (const row of [1, 2]) {
+    puzzle.cells[cellKey(row, 0)] = { clue: { kind: 'number', value: 1 } }
+  }
+  return example({
+    id: 'border-parity',
+    puzzle,
+    before: [
+      { kind: 'edge', edgeKey: '1,0-1,1', from: 'unknown', to: 'blank' },
+      { kind: 'edge', edgeKey: '3,0-3,1', from: 'unknown', to: 'blank' },
+    ],
+    after: [{ kind: 'edge', edgeKey: '2,1-2,2', from: 'unknown', to: 'blank' }],
+    explanation:
+      'The two 1s have even total parity. With both outer edges crossed, their shared edge cannot extend to the right.',
+  })
+}
+
+const createLoopBlocksExample = (): RuleExampleData =>
+  example({
+    id: 'shared-vertex',
+    puzzle: createSlitherPuzzle(2, 2),
+    before: [
+      { kind: 'edge', edgeKey: '0,0-0,1', from: 'unknown', to: 'line' },
+      ...['0,1-0,2', '0,2-1,2', '1,0-2,0', '2,0-2,1'].map(
+        (key): RuleDiff => ({
+          kind: 'edge',
+          edgeKey: key,
+          from: 'unknown',
+          to: 'blank',
+        }),
+      ),
+    ],
+    after: getCellEdgeKeys(1, 1).map((key) => ({
+      kind: 'edge',
+      edgeKey: key,
+      from: 'unknown',
+      to: 'blank',
+    })),
+    explanation:
+      'The line in the top left selects one block. Visiting the bottom right would use the center vertex twice.',
+  })
 
 export const ruleExamples: Record<string, RuleExampleData> = {
   'masyu:white-pearl-rule': createWhitePearlExample(),
@@ -1845,6 +1895,8 @@ export const ruleExamples: Record<string, RuleExampleData> = {
     createOutsideReachabilityColoringExample(),
   'slitherlink:color-connectivity-cut-coloring':
     createColorConnectivityCutColoringExample(),
+  'slitherlink:clue-parity': createClueParityExample(),
+  'slitherlink:loop-blocks': createLoopBlocksExample(),
   'slitherlink:prevent-premature-loop': createPreventPrematureLoopExample(),
   'slitherlink:clue-vertex-candidate-combination-pruning':
     createClueVertexCandidateCombinationPruningExample(),

@@ -1,0 +1,24 @@
+## What it does
+
+Combine even and odd clue counts to decide edges that no single clue can
+settle. A line separates inside from outside. A cross keeps the two sides
+the same color.
+
+## When it triggers
+
+Count the lines around each highlighted number modulo two. Combine these
+counts with known edges. When all the unknown terms except one cancel,
+draw the remaining edge for an odd count or cross it out for an even count.
+
+## Why it works
+
+Treat the board exterior as outside. Each line changes color, so the parity
+around a clue is the sum of its four neighbors' colors modulo two. The
+center color occurs four times and cancels. Adding these equations in
+different combinations also cancels every term that appears twice.
+
+For example, take two stacked `1` clues on the left border. Their combined
+count is even and their shared edge counts twice. The four vertical edges
+together have the same parity as the shared edge's rightward extension,
+because both endpoints have even degree. If the top and bottom outer
+edges are crossed out, that extension must be crossed out too.
