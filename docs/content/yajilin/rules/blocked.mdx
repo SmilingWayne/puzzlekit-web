@@ -1,0 +1,14 @@
+## What it does
+
+Cross out every undecided connection touching a gray clue cell or a black cell.
+
+## When it triggers
+
+Clue cells need no prior decisions. As soon as a cell turns black, the same
+exclusion applies around it.
+
+## Why it works
+
+A line joins the centers of two cells, so using it would put both cells on
+the loop. The loop must avoid all clues and black cells, even a clue with a
+zero or a question mark.

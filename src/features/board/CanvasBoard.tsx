@@ -1,3 +1,5 @@
+import { puzzleRegistry } from '../../domain/plugins/registry'
+import { drawYajilinCell } from './yajilin'
 import { drawSector } from './sectors'
 import { PuzzleInfoButton } from '../puzzleInfo/PuzzleInfoButton'
 import { BoardLegendButton } from './BoardLegendButton'
@@ -18,6 +20,8 @@ import { PuzzleStatsInfoButton } from '../puzzleStats/PuzzleStatsInfoButton'
 import type { DisplaySettings } from '../solver/solverStore'
 import { BoardDisplayButton } from './BoardDisplayButton'
 
+type Viewport = 'main' | 'trial' | 'evidence'
+
 type Props = {
   puzzle: PuzzleIR
   pluginId: string
@@ -33,7 +37,7 @@ type Props = {
   inferenceDiffs?: RuleDiff[]
   inferenceDiffRole?: 'assumption' | 'conclusion'
   contradictionFocus?: InferenceFocus
-  branch?: boolean
+  viewport?: Viewport
   ariaLabel?: string
 }
 
@@ -66,9 +70,10 @@ const drawDecisionMark = (
   x2: number,
   y2: number,
   showBlankCross: boolean,
+  lineColor = '#38bdf8',
 ): void => {
   if (mark === 'line') {
-    ctx.strokeStyle = highlighted ? '#22d3ee' : '#38bdf8'
+    ctx.strokeStyle = highlighted ? '#22d3ee' : lineColor
     ctx.lineWidth = 4
     ctx.beginPath()
     ctx.moveTo(x1, y1)
@@ -117,25 +122,35 @@ export const CanvasBoard = ({
   inferenceDiffs = [],
   inferenceDiffRole = 'assumption',
   contradictionFocus,
-  branch = false,
+  viewport = 'main',
   ariaLabel,
 }: Props) => {
+  const puzzleName = puzzleRegistry.get(pluginId)?.displayName ?? pluginId
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const shell = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState('')
   const [fit, setFit] = useState(100)
-  const [mainZoom, setMainZoom] = useState<number>()
-  const [trialZoom, setTrialZoom] = useState<number>()
-  const manual = branch ? trialZoom : mainZoom
-  const setManual = branch ? setTrialZoom : setMainZoom
-  const pan = useRef([0, 0])
+  const strip =
+    pluginId === 'yajilin' && Math.max(puzzle.cols, puzzle.rows) > 100
+  // At Fit a 2 × 1000 strip would be a couple of pixels wide.
+  const initialZoom = strip ? 60 : undefined
+  const [levels, setLevels] = useState<Record<Viewport, number | undefined>>({
+    main: initialZoom,
+    trial: initialZoom,
+    evidence: initialZoom,
+  })
+  const setManual = (value: number | undefined) =>
+    setLevels((prev) => ({ ...prev, [viewport]: value }))
+  const zoomPercent = levels[viewport] ?? fit
+  const [scroll, setScroll] = useState([0, 0])
+  // Leaving an evidence board restores the parent trial's own zoom and pan.
+  const pan = useRef({ main: [0, 0], trial: [0, 0], evidence: [0, 0] })
   useLayoutEffect(() => {
-    if (!branch && shell.current) {
-      shell.current.scrollLeft = pan.current[0]
-      shell.current.scrollTop = pan.current[1]
+    if (shell.current) {
+      shell.current.scrollLeft = pan.current[viewport][0]
+      shell.current.scrollTop = pan.current[viewport][1]
     }
-  }, [branch])
-  const zoomPercent = manual ?? fit
+  }, [viewport])
 
   const width = useMemo(
     () => puzzle.cols * CELL_SIZE + PADDING * 2,
@@ -149,23 +164,25 @@ export const CanvasBoard = ({
     const el = shell.current
     if (!el || variant === 'surface' || typeof ResizeObserver === 'undefined')
       return
-    const observer = new ResizeObserver(([{ contentRect: r }]) =>
+    const observer = new ResizeObserver(([{ contentRect: r }]) => {
+      const percent = 100 * Math.min(r.width / width, r.height / height)
+      const precision = strip ? 10 : 1
       setFit(
-        Math.max(
-          1,
-          Math.min(
-            150,
-            Math.floor(100 * Math.min(r.width / width, r.height / height)),
-          ),
-        ),
-      ),
-    )
+        Math.min(150, Math.max(1, Math.floor(precision * percent)) / precision),
+      )
+    })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [width, height, variant])
+  }, [width, height, variant, strip])
   const zoom = zoomPercent / 100
-  const displayWidth = Math.round(width * zoom)
-  const displayHeight = Math.round(height * zoom)
+  const fullWidth = Math.max(1, Math.round(width * zoom))
+  const fullHeight = Math.max(1, Math.round(height * zoom))
+  // Retain the full scroll range but move a bounded canvas along a strip.
+  // This avoids scaling the whole 52,000px board into an 8192px bitmap.
+  const displayWidth = strip ? Math.min(fullWidth, 4096) : fullWidth
+  const displayHeight = strip ? Math.min(fullHeight, 4096) : fullHeight
+  const left = Math.min(scroll[0], fullWidth - displayWidth)
+  const top = Math.min(scroll[1], fullHeight - displayHeight)
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -188,14 +205,18 @@ export const CanvasBoard = ({
 
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.save()
+    if (strip) ctx.translate(-left * ratio, -top * ratio)
     ctx.scale(zoom * ratio, zoom * ratio)
 
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
     const isMasyu = puzzle.puzzleType === 'masyu'
+    const isYajilin = puzzle.puzzleType === 'yajilin'
+    const centerLines = isMasyu || isYajilin
     const showGridLabels = displaySettings.showGridLabels ?? true
     const showHighlights = displaySettings.showHighlights ?? true
     const showCellColors = displaySettings.showCellColors ?? true
+    const showLoopDots = displaySettings.showLoopDots ?? true
     const showTiles = displaySettings.showTiles ?? true
     const showEdgeCrosses = displaySettings.showEdgeCrosses ?? true
     const showLineCrosses = displaySettings.showLineCrosses ?? true
@@ -229,7 +250,28 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showCellColors) {
+    const lines = Object.entries(puzzle.lines)
+    if (isYajilin) {
+      // A drawn segment already identifies each endpoint as a loop cell.
+      const onPath = new Set<string>()
+      for (const [line, state] of lines) {
+        if (state.mark === 'line') {
+          for (const key of line.split('-')) onPath.add(key)
+        }
+      }
+      for (const [key, cell] of Object.entries(puzzle.cells)) {
+        if (cell.fill === 'white' && (!showLoopDots || onPath.has(key)))
+          continue
+        const [r, c] = parseCellKey(key)
+        drawYajilinCell(
+          ctx,
+          cell,
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          CELL_SIZE,
+        )
+      }
+    } else if (!centerLines && showCellColors) {
       for (const [key, cell] of Object.entries(puzzle.cells)) {
         const fill = cell.fill
         const fillStyle = getColorFillStyle(fill, 0.24)
@@ -276,7 +318,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showHighlights && showCellColors) {
+    if (!centerLines && showHighlights && showCellColors) {
       for (const cell of highlightedColorCells) {
         const fill = puzzle.cells[cell]?.fill
         const [r, c] = parseCellKey(cell)
@@ -305,8 +347,8 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu || showGrid) {
-      ctx.strokeStyle = isMasyu ? '#94a3b8' : '#cbd5e1'
+    if (!centerLines || showGrid) {
+      ctx.strokeStyle = centerLines ? '#94a3b8' : '#cbd5e1'
       ctx.lineWidth = 1
       ctx.setLineDash(isMasyu ? [4, 4] : [])
       for (let r = 0; r <= puzzle.rows; r += 1) {
@@ -324,7 +366,7 @@ export const CanvasBoard = ({
       ctx.setLineDash([])
     }
 
-    if (isMasyu) {
+    if (centerLines) {
       ctx.strokeStyle = '#111827'
       ctx.lineWidth = 3
       ctx.strokeRect(
@@ -335,11 +377,11 @@ export const CanvasBoard = ({
       )
     }
 
-    for (const [key, cell] of Object.entries(puzzle.cells)) {
+    for (const [key, cell] of Object.entries(isYajilin ? {} : puzzle.cells)) {
       if (isMasyu && cell.clue?.kind !== 'pearl') {
         continue
       }
-      if (!isMasyu && cell.clue?.kind !== 'number') {
+      if (!centerLines && cell.clue?.kind !== 'number') {
         continue
       }
       const [r, c] = parseCellKey(key)
@@ -363,7 +405,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showSectorMarks) {
+    if (!centerLines && showSectorMarks) {
       for (const [key, sector] of Object.entries(puzzle.sectors)) {
         const mask = sector.constraintsMask ?? SECTOR_MASK_ALL
         if (mask === SECTOR_MASK_ALL) {
@@ -391,8 +433,28 @@ export const CanvasBoard = ({
       }
     }
 
-    if (isMasyu) {
-      for (const [line, state] of Object.entries(puzzle.lines ?? {})) {
+    if (centerLines) {
+      const highlights = new Set(showHighlights ? highlightedLines : [])
+      ctx.save()
+      if (isYajilin) ctx.lineCap = 'round'
+      for (const [line, state] of lines) {
+        if (
+          state.mark === 'unknown' ||
+          (state.mark === 'blank' && !showLineCrosses)
+        )
+          continue
+        const highlighted = highlights.has(line)
+        // Avoid ringing clues and black cells with redundant crosses after the step.
+        if (
+          isYajilin &&
+          state.mark === 'blank' &&
+          !highlighted &&
+          line.split('-').some((key) => {
+            const cell = puzzle.cells[key]
+            return cell?.clue || cell?.fill === 'black'
+          })
+        )
+          continue
         const [v1, v2] = parseLineKey(line)
         const x1 = PADDING + v1[1] * CELL_SIZE + CELL_SIZE / 2
         const y1 = PADDING + v1[0] * CELL_SIZE + CELL_SIZE / 2
@@ -401,14 +463,16 @@ export const CanvasBoard = ({
         drawDecisionMark(
           ctx,
           state.mark,
-          showHighlights && highlightedLines.includes(line),
+          highlighted,
           x1,
           y1,
           x2,
           y2,
           showLineCrosses,
+          isYajilin ? '#0284c7' : undefined,
         )
       }
+      ctx.restore()
     } else {
       for (const [edge, state] of Object.entries(puzzle.edges)) {
         const [v1, v2] = parseEdgeKey(edge)
@@ -429,7 +493,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showVertices) {
+    if (!centerLines && showVertices) {
       ctx.fillStyle = '#111827'
       for (let r = 0; r <= puzzle.rows; r += 1) {
         for (let c = 0; c <= puzzle.cols; c += 1) {
@@ -442,7 +506,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (showCoordinates && !isMasyu) {
+    if (showCoordinates && !centerLines) {
       ctx.fillStyle = '#64748b'
       ctx.font = '12px ui-monospace, monospace'
       ctx.textAlign = 'left'
@@ -640,6 +704,9 @@ export const CanvasBoard = ({
 
     ctx.restore()
   }, [
+    strip,
+    left,
+    top,
     displayHeight,
     displayWidth,
     height,
@@ -658,14 +725,28 @@ export const CanvasBoard = ({
     zoom,
   ])
 
+  const canvas = (
+    <canvas
+      ref={canvasRef}
+      className="board-canvas"
+      aria-label={ariaLabel ?? `${puzzleName} solver canvas`}
+      style={{
+        width: displayWidth,
+        height: displayHeight,
+        ...(strip && { position: 'absolute', top, left }),
+      }}
+    />
+  )
+
   const surface = (
     <div
       className="board-scroll-shell"
       ref={shell}
       aria-label="Board scroll area"
       onScroll={(e) => {
-        if (!branch)
-          pan.current = [e.currentTarget.scrollLeft, e.currentTarget.scrollTop]
+        const position = [e.currentTarget.scrollLeft, e.currentTarget.scrollTop]
+        pan.current[viewport] = position
+        if (strip) setScroll(position)
       }}
       onPointerDown={(e) => {
         if (e.pointerType === 'mouse')
@@ -679,17 +760,21 @@ export const CanvasBoard = ({
           e.currentTarget.scrollBy(-e.movementX, -e.movementY)
       }}
     >
-      <canvas
-        ref={canvasRef}
-        className="board-canvas"
-        aria-label={
-          ariaLabel ??
-          (pluginId === 'masyu'
-            ? 'Masyu solver canvas'
-            : 'Slitherlink solver canvas')
-        }
-        style={{ width: displayWidth, height: displayHeight }}
-      />
+      {strip ? (
+        <div
+          style={{
+            position: 'relative',
+            flex: 'none',
+            margin: 'auto',
+            width: fullWidth,
+            height: fullHeight,
+          }}
+        >
+          {canvas}
+        </div>
+      ) : (
+        canvas
+      )}
     </div>
   )
   if (variant === 'surface')
@@ -697,7 +782,7 @@ export const CanvasBoard = ({
   return (
     <section className="board-card">
       <header className="board-tools">
-        <strong>{pluginId === 'masyu' ? 'Masyu' : 'Slitherlink'}</strong>
+        <strong>{puzzleName}</strong>
         <small>
           {puzzle.cols} × {puzzle.rows}
         </small>

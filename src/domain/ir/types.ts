@@ -1,4 +1,4 @@
-export type PuzzleKind = 'slitherlink' | 'masyu' | 'nonogram' | string
+export type PuzzleKind = 'slitherlink' | 'masyu' | 'yajilin' | 'nonogram' | string
 export type GridType = 'square' | string
 
 export type Vertex = [row: number, col: number]

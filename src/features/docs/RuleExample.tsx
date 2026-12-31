@@ -53,7 +53,7 @@ const RuleExampleCase = ({
   return (
     <figure className="rule-example-case" data-view={view}>
       {title ? <h3>{title}</h3> : null}
-      <div className="rule-example-board">
+      <div className="rule-example-board" data-puzzle={puzzle.puzzleType}>
         <CanvasBoard
           puzzle={view === 'before' ? beforePuzzle : afterPuzzle}
           pluginId={puzzle.puzzleType}

@@ -56,6 +56,7 @@ describe('PuzzleKit deep links', () => {
   it.each([
     [SLITHER_PAYLOAD, 'slitherlink', 10, 10],
     [MASYU_PAYLOAD, 'masyu', 8, 14],
+    ['yajilin/3/3/d40d', 'yajilin', 3, 3],
   ])(
     'loads canonical payload %s into the solver',
     async (payload, pluginId, rows, cols) => {

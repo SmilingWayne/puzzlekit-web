@@ -3,8 +3,8 @@ import { cellKey, parseCellKey } from '../../ir/keys'
 import { createMasyuPuzzle } from '../../ir/masyu'
 import type { PuzzleIR } from '../../ir/types'
 import type { PuzzleFormatAdapter } from '../types'
+import { parsePuzzlinkPath } from './path'
 
-const PUZZLINK_HOSTS = new Set(['puzz.link', 'pzplus.tck.mn', 'pzprxs.vercel.app', 'pzv.jp'])
 const typeAlias: Record<string, string> = {
   masyu: 'masyu',
   mashu: 'masyu',
@@ -17,27 +17,6 @@ const HeaderSchema = z.object({
   rows: z.coerce.number().int().positive(),
   body: z.string(),
 })
-
-const parsePuzzlinkPath = (input: string) => {
-  if (input.includes('://')) {
-    const url = new URL(input)
-    if (!PUZZLINK_HOSTS.has(url.hostname.toLowerCase())) {
-      throw new Error(
-        'Only puzz.link, pzplus.tck.mn, pzprxs.vercel.app, and pzv.jp URLs are supported in this adapter.',
-      )
-    }
-    const q = decodeURIComponent(url.search.replace(/^\?/, '')).split('&')[0] ?? ''
-    if (q.length > 0) {
-      return q
-    }
-    const pathTokens = url.pathname.split('/').filter(Boolean)
-    if (pathTokens[0] === 'p') {
-      return pathTokens.slice(1).join('/')
-    }
-    throw new Error('Invalid puzz.link URL query.')
-  }
-  return input.replace(/^p\?/, '').split('&')[0] ?? ''
-}
 
 const parseHeader = (path: string) => {
   const tokens = path.split('/').filter(Boolean)

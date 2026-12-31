@@ -23,6 +23,8 @@ export const DEFAULT_SLITHERLINK_SAMPLE_URL =
   'https://puzz.link/p?slither/18/10/c82chcdgcbgd63c173ah6aibi81b71cdjcdcb123ddbcbjb37d16didi8dh161c36cdgcagdbh28bb'
 export const DEFAULT_MASYU_SAMPLE_URL =
   'https://puzz.link/p?mashu/18/10/0130a0331000i0119110633i090001i09399963003000o3163909i093003'
+export const DEFAULT_YAJILIN_SAMPLE_URL =
+  'https://puzz.link/p?yajilin/10/10/b22m32l22a42a22b22z42b32a32a42l12m12b'
 export type TerminalSolveReport = CompletionReport & {
   stepCount: number
   totalDurationMs: number

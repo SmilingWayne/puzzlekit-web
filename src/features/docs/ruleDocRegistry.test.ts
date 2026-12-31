@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { puzzleRegistry } from '../../domain/plugins/registry'
+import { applyRuleDiffs } from '../../domain/rules/engine'
+import { yajilinExamples } from './yajilinExamples'
 import {
   getRuleDocEntry,
   getRuleDocPath,
@@ -19,6 +21,24 @@ describe('ruleDocRegistry', () => {
 
     expect(new Set(documentedRules).size).toBe(documentedRules.length)
     expect(documentedRules.sort()).toEqual(productionRules.sort())
+  })
+
+  it('replays each Yajilin example using the documented production rule', () => {
+    const rules = puzzleRegistry.get('yajilin')!.getRules()
+    for (const [key, example] of Object.entries(yajilinExamples)) {
+      const rule = rules.find((r) => key === 'yajilin:' + r.id)
+      expect.assert(rule, key)
+      expect(getRuleDocEntry('yajilin', rule.id)?.example).toBe(example)
+      for (const { id, puzzle, before = [], after } of example.cases) {
+        const board = applyRuleDiffs(puzzle, before)
+        const result = rule.apply(board)
+        expect(result?.diffs, id).toHaveLength(after.length)
+        expect(result?.diffs, id).toEqual(expect.arrayContaining(after))
+      }
+    }
+    const strong = getRuleDocEntry('yajilin', 'yajilin-strong')
+    expect(strong).toBeDefined()
+    expect(strong?.example).toBeUndefined()
   })
 
   it('resolves stable rule paths by puzzle id and rule id', () => {

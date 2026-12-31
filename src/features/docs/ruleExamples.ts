@@ -18,6 +18,7 @@ import {
   type PuzzleIR,
 } from '../../domain/ir/types'
 import type { RuleDiff } from '../../domain/rules/types'
+import { yajilinExamples } from './yajilinExamples'
 
 export type RuleExampleCaseData = {
   id: string
@@ -1868,6 +1869,8 @@ const createLoopBlocksExample = (): RuleExampleData =>
   })
 
 export const ruleExamples: Record<string, RuleExampleData> = {
+  ...yajilinExamples,
+  // Yajilin Strong Inference needs branch history. Use Inspect branches in Solver.
   'masyu:white-pearl-rule': createWhitePearlExample(),
   'masyu:black-pearl-rule': createBlackPearlExample(),
   'slitherlink:vertex-degree': createVertexDegreeExample(),

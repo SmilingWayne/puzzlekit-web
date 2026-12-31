@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "id": "yajilin",
+  "title": "Yajilin Dataset",
+  "puzzleType": "yajilin",
+  "items": [
+    {
+      "id": "yajilin-5x5-2510",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/b/5/5/2120t4111a",
+      "width": 5,
+      "height": 5,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/18478"
+    },
+    {
+      "id": "yajilin-6x6-1379",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/b/6/6/0.212022212142e41e41e40e41e",
+      "width": 6,
+      "height": 6,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/11731"
+    },
+    {
+      "id": "yajilin-7x7-5015",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/7/7/o43c41r32a33a11f",
+      "width": 7,
+      "height": 7,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/114136"
+    },
+    {
+      "id": "yajilin-8x8-52",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/8/8/v41c12i12e12b30r",
+      "width": 8,
+      "height": 8,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/553"
+    },
+    {
+      "id": "yajilin-9x9-1605",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/9/9/41g2141t22b22j31l12b31t",
+      "width": 9,
+      "height": 9,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/13658"
+    },
+    {
+      "id": "yajilin-10x10-7842",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/10/10/b22m32l22a42a22b22z42b32a32a42l12m12b",
+      "width": 10,
+      "height": 10,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/167316"
+    },
+    {
+      "id": "yajilin-11x11-3021",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/11/11/d41g4110o2132a10e10h10g20i10g42h10e20a1012o3111g40d",
+      "width": 11,
+      "height": 11,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/22617"
+    },
+    {
+      "id": "yajilin-12x12-9078",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/12/12/0.0.0.a42j41za30b30a0.a10a0.a0.j0.c22m31a11g30d11a10a10a0.t13q33",
+      "width": 12,
+      "height": 12,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/177538"
+    },
+    {
+      "id": "yajilin-15x15-3626",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/15/15/z33d21b22l23b20f11m22k13d41f33zg43k23zw42l31g41l",
+      "width": 15,
+      "height": 15,
+      "tags": ["Medium"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/102575"
+    },
+    {
+      "id": "yajilin-17x17-11308",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/17/17/a31m342211p11a41c2121222121s31h31e41j1141a41a4111b31g11e11h10i22d11c11e11c22d22i31h11e33k30a30a30g30p30h41a11e30m20h323232w31",
+      "width": 17,
+      "height": 17,
+      "tags": ["Medium"],
+      "source": "pzplus/yajilin2057"
+    },
+    {
+      "id": "yajilin-13x11-10207",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/13/11/n42b11c11c11u23d10a22h40f12u31o21p20i12d13b",
+      "width": 13,
+      "height": 11,
+      "tags": ["Small"],
+      "source": "pzplus/yajilin0862"
+    },
+    {
+      "id": "yajilin-10x10-7865",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/b/10/10/e30p43d23l20m12d10l13d33p40e",
+      "width": 10,
+      "height": 10,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/167810"
+    },
+    {
+      "id": "yajilin-10x10-24473",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/b/10/10/0.p31g23l21g33f42g42l13g12p0./",
+      "width": 10,
+      "height": 10,
+      "tags": ["Small"],
+      "source": "pzplus/yajilin16550"
+    },
+    {
+      "id": "yajilin-16x6-9027",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/b/16/6/41n20c43e0.g11d43j21d42l42e0.f42o",
+      "width": 16,
+      "height": 6,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/177163"
+    },
+    {
+      "id": "yajilin-10x10-488",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/10/10/c2322d22a22t2211b11zf12p11m",
+      "width": 10,
+      "height": 10,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/4787"
+    },
+    {
+      "id": "yajilin-10x10-7001",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/b/10/10/x0.0.e1121d1121e0.0.e2121d2121e0.0.zb0.0.d",
+      "width": 10,
+      "height": 10,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/158216"
+    }
+  ]
+}

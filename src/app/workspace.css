@@ -239,6 +239,12 @@
   place-items: center;
 }
 
+/* Keep the arrow and its entire count visible together on narrow screens. */
+.rule-example-board[data-puzzle='yajilin'] .board-canvas {
+  max-width: 100%;
+  height: auto !important;
+}
+
 .rule-example-case .surface-board {
   display: grid;
   gap: 8px;

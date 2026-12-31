@@ -5,7 +5,7 @@ import { getRuleDocEntry, getRuleDocPath } from '../docs/ruleDocRegistry'
 import type { Transport } from '../solver/Player'
 import { useSolverStore } from '../solver/solverStore'
 
-import { changes, describeChange } from './changes'
+import { changes, describeChange, hasTrialEvidence } from './changes'
 type Props = {
   transport: Transport
   rows: (TrialTraceStep | RuleStep)[]
@@ -21,7 +21,9 @@ export function ExplanationPanel({
   inspect,
 }: Props) {
   const { pointer: p, max, seek, locked, back } = transport
-  const { pluginId, terminalReport, result } = useSolverStore()
+  const pluginId = useSolverStore((s) => s.pluginId)
+  const terminalReport = useSolverStore((s) => s.terminalReport)
+  const result = useSolverStore((s) => s.result)
   const step = rows[p - 1]
   const article = step && getRuleDocEntry(pluginId, step.ruleId)
   const selected = useRef<HTMLButtonElement>(null)
@@ -55,7 +57,7 @@ export function ExplanationPanel({
         <h2>{step?.ruleName ?? intro}</h2>
         {inspect && (
           <button className="inspect" disabled={locked} onClick={inspect}>
-            Inspect branches
+            {back ? 'Inspect evidence' : 'Inspect branches'}
           </button>
         )}
         {step && (
@@ -87,9 +89,11 @@ export function ExplanationPanel({
         ) : (
           <p>
             {step?.message ??
-              (back
-                ? 'The board before the main deduction.'
-                : 'Press Play to follow each deduction, or use Next to take one step at a time.')}
+              (transport.parentStage !== undefined
+                ? `The trial board before stage ${transport.parentStage}.`
+                : back
+                  ? 'The board before the main deduction.'
+                  : 'Press Play to follow each deduction, or use Next to take one step at a time.')}
           </p>
         )}
 
@@ -105,8 +109,17 @@ export function ExplanationPanel({
       <div className="history">
         {[intro, ...rows.map((row) => row.ruleName)].map((title, i) => {
           const row = rows[i - 1]
-          const branch =
+          const details =
             row && 'inferenceDetails' in row && row.inferenceDetails
+          const evidence =
+            row &&
+            transport.parentStage === undefined &&
+            'evidence' in row &&
+            !!row.evidence?.branches.length
+          const nested =
+            details &&
+            details.kind === 'yajilin-strong' &&
+            details.branches.some(hasTrialEvidence)
           return (
             <button
               key={i}
@@ -117,9 +130,12 @@ export function ExplanationPanel({
             >
               <span>{i}</span>
               {title}
-              {branch && (
-                <b aria-label="Branches" title="Branches">
-                  ⑂
+              {(details || evidence) && (
+                <b
+                  aria-label="Branches"
+                  title={nested ? 'Branches with trial evidence' : 'Branches'}
+                >
+                  {nested ? '⑂+' : '⑂'}
                 </b>
               )}
             </button>

@@ -17,6 +17,7 @@ import { rebuildTraceStatsCache } from '../domain/difficulty/traceStats'
 import {
   DEFAULT_MASYU_SAMPLE_URL,
   DEFAULT_SLITHERLINK_SAMPLE_URL,
+  DEFAULT_YAJILIN_SAMPLE_URL,
   useSolverStore,
 } from '../features/solver/solverStore'
 import { WorkspacePage } from './WorkspacePage'
@@ -173,6 +174,29 @@ describe('Workspace', () => {
       expect(state.displaySettings.showHighlights).toBe(false)
       expect(state.displaySettings.showCoordinates).toBeUndefined()
     })
+  })
+
+  it('shows Yajilin controls, live counts, legend examples and rules', () => {
+    renderWorkspace()
+    click('Open Puzzle')
+    click('Yajilin')
+    expect(read().sourceUrl).toBe(DEFAULT_YAJILIN_SAMPLE_URL)
+    expect(screen.getByLabelText('Yajilin solver canvas')).toBeVisible()
+    click('Show puzzle stats')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Clue cells')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Undecided')
+    click('Show Yajilin rules')
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Count past other clues',
+    )
+    click('Show Yajilin legend')
+    expect(screen.getByLabelText('Arrow count legend canvas')).toBeVisible()
+    click('Show Yajilin display options')
+    const dots = screen.getByLabelText('Show Loop Dots')
+    expect(dots).toBeChecked()
+    fireEvent.click(dots)
+    expect(read().displaySettings.showLoopDots).toBe(false)
+    expect(screen.queryByLabelText('Show Tiles')).toBeNull()
   })
 
   it('draws Masyu tile colors on the solver board', () => {

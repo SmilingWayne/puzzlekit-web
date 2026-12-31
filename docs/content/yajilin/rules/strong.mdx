@@ -1,0 +1,48 @@
+## What it does
+
+Decide a cell color or a connection by ruling out one choice. Sometimes
+several choices force the same decisions elsewhere while the original
+choice stays open.
+
+## When it triggers
+
+When direct deductions stop, try both colors of an undecided cell or try
+drawing and excluding one segment. If neither test yields a move, the
+solver can also compare every way to place the black cells for one arrow.
+On difficult boards it can also combine two arrows. Keep every pair of
+placements that agrees on any shared cells and avoids adjacent black cells.
+If the list exceeds 16 possibilities, skip the comparison entirely.
+
+In [this puzzle](https://puzz.link/p?yajilin/b/10/10/x0.0.e1121d1121e0.0.e2121d2121e0.0.zb0.0.d),
+the last step combines R6C9 and R6C2. Five of the six placements lead to
+contradictions. The remaining one forces R1C1 black.
+
+Select **Inspect branches** to follow the forced moves in each trial.
+For example, shading a cell might block the only remaining exit of a
+white neighbor. For a common conclusion, choose **Jump to a shared decision**
+in each surviving branch to see which step establishes it.
+
+### Following a proof inside a branch
+
+Sometimes a trial needs a second comparison to make progress. Look for
+**⑂+** and choose **Inspect evidence** at that stage. The board opens just
+before the local decision. Follow the alternatives, then choose **Back to
+stage** to see how the conclusion helps the first trial. Press Escape to
+go back one level.
+
+In [this example](https://puzz.link/p?yajilin/10/10/c2322d22a22t2211b11zf12p11m),
+step 28 tests R8C1 black. At stage 20, shading R9C5 would leave no room for
+the two black cells required by R4C3. Mark R9C5 white inside the trial.
+Continue to its end. R7C4 would have just one exit, so the original
+assumption fails. Only R8C1 white goes on the main board.
+
+## Why it works
+
+Every solution must use one of the tested alternatives for the chosen
+cell, segment or arrow. Discard a trial only if it leads to a contradiction.
+If only one choice remains, it is forced. If several remain, keep any
+decision they all share.
+
+A trial that reaches its limit still counts as a possibility. This is also
+why the solver must consider every placement for an arrow before using
+their common decisions.

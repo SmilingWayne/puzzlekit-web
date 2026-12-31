@@ -1,0 +1,27 @@
+## What it does
+
+Mark both ends of a drawn segment white. Draw required lines, cross out
+surplus exits and shade cells the loop can no longer visit. Sometimes you
+can mark both neighbors white before you know the color of the cell between
+them.
+
+## When it triggers
+
+Count the available exits of an ordinary cell, including lines already drawn.
+Ignore crossed-out connections and directions beyond the grid.
+
+- If a white cell has only two available exits, use both.
+- If an undecided cell has only two available exits, mark both neighbors at
+  those exits white. A corner gives this pattern even on an empty board.
+- If two lines already meet, cross out all remaining exits.
+- If a cell with no line and no color has fewer than two exits, shade it black.
+
+## Why it works
+
+The loop enters and leaves every white cell exactly once. A single exit
+would create a dead end. A third would create a branch. Any ordinary cell
+that the loop cannot visit must therefore be black.
+
+With exactly two exits, an undecided cell has two options. If it is white,
+the loop uses both exits and visits both neighbors. If it is black, neither
+neighbor can be black. Either way, both neighbors are white.

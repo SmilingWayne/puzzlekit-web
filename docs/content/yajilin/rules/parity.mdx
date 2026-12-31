@@ -1,0 +1,17 @@
+## What it does
+
+Draw a line or cross out the last undecided connection across a boundary.
+
+## When it triggers
+
+Imagine a boundary dividing the cells into two groups. It can run straight
+between two rows, bend along the grid, or surround a group of cells. When
+only one crossing is undecided, count the lines that already cross the
+boundary. Draw the last crossing if that count is odd. Cross it out if the
+count is even.
+
+## Why it works
+
+Start anywhere on the loop and follow it back to the start. Each crossing
+switches groups. Returning to the starting group takes an even number of
+switches, including zero.

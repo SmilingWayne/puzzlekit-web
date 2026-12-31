@@ -10,6 +10,7 @@ export type Transport = {
   next: () => void
   toggle: () => void
   back?: () => void
+  parentStage?: number
 }
 function Icon({ name }: { name: string }) {
   const path: Record<string, string> = {
@@ -44,6 +45,7 @@ export function Player({
   next,
   toggle,
   back,
+  parentStage,
 }: Transport) {
   const s = useSolverStore()
   const solving = s.mode === 'solve'
@@ -131,7 +133,9 @@ export function Player({
         </div>
         {back ? (
           <button className="back" onClick={back}>
-            Back to step {s.pointer}
+            {parentStage === undefined
+              ? `Back to step ${s.pointer}`
+              : `Back to stage ${parentStage}`}
           </button>
         ) : (
           <button

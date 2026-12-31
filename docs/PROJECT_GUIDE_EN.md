@@ -60,8 +60,8 @@ This contract is central: solver output must remain deterministic, replay-safe, 
 
 Bounded inference steps may also store structured branch details: the base
 puzzle, initial branch diffs, trial trace, contradiction focus, and formal
-conclusion. The shared Branch Inspector replays these details for Slitherlink
-and Masyu without changing solver behavior.
+conclusion. The shared Branch Inspector replays these details for Slitherlink,
+Masyu and Yajilin without changing solver behavior.
 
 ### Session boundaries
 
@@ -104,6 +104,7 @@ Current families:
 
 - **Slitherlink**: parser, Penpa+ import, renderer, rules, stats, completion analysis, puzz.link export, datasets, and benchmark flow are implemented.
 - **Masyu**: puzz.link-compatible import/export, Penpa+ import, renderer, stats, help/legend, replay plumbing, completion analysis, deterministic rules, tile-color topology, and bounded strong inference are implemented. Solver strength is still evolving.
+- **Yajilin**: standard puzz.link arrow clues, center-to-center lines, cell shading, single-loop checks, and bounded inference. See [techniques](techniques/yajilin.md) and [benchmark notes](YAJILIN_BENCHMARK.md).
 - **Nonogram**: planned plugin stub only.
 
 ## 5. IR And Diff Conventions
@@ -112,9 +113,9 @@ Current families:
 
 Important state buckets:
 
-- `cells`: clues and cell-local visual state.
+- `cells`: clues and cell-local state. For Yajilin, each arrow occupies a clue cell. Ordinary cells acquire a `black` or `white` fill when decided.
 - `edges`: Slitherlink-style vertex-to-vertex grid-edge decisions.
-- `lines`: Masyu-style center-to-center line decisions.
+- `lines`: center-to-center line decisions in Masyu and Yajilin.
 - `sectors`: Slitherlink corner-sector constraints.
 - `tiles`: vertex-centered coloring units used by Masyu inside/outside reasoning.
 - `vertices`: Slitherlink vertex candidate state.
@@ -135,6 +136,7 @@ Implemented:
 - Curated Techniques articles, with stable rule deep links and read-only Canvas examples.
 - Slitherlink puzz.link-compatible parse/encode, Penpa+ import, deterministic rules, branch-based inference, completion analysis, and public dataset example.
 - Masyu puzz.link-compatible parse/encode, Penpa+ import, renderer, deterministic rules, completion analysis, tile-color propagation, candidate pruning, bridge reasoning, premature-loop prevention, and inspectable bounded strong inference.
+- Yajilin URL import/export, renderer, cell and line coverage, rule articles, replayable inference and public benchmark examples.
 - Public/private benchmark manifest workflow.
 - GitHub Pages release workflow for tagged builds.
 
@@ -220,6 +222,7 @@ For targeted work:
 - Masyu rules: start at `docs/MASYU_AGENT_BRIEF.md`, then inspect `src/domain/rules/masyu/rules.ts`.
 - Rule documentation: follow `docs/RULE_DOCUMENTATION_AGENT_WORKFLOW.md`.
 - Workspace UI work: inspect the relevant `src/features/*` component plus page tests.
+- Yajilin rules: start at `src/domain/rules/yajilin/rules.ts`. Preserve the distinction between undecided cells and known white cells awaiting lines. Inner comparisons store their own branches in `TrialTraceStep.evidence`. Rebuild the parent trial immediately before the recorded stage when inspecting this evidence. The scratch values in `scout.ts` are only for candidate selection.
 - Benchmark work: read `src/domain/benchmark/runner.ts` and `scripts/benchmark-solve.ts`.
 - Historical Masyu plans: check `docs/legacy/` only when old design context is useful.
 
