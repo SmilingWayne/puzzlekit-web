@@ -1,4 +1,4 @@
-import type { PuzzleIR } from '../ir/types'
+import type { Clue, PuzzleIR } from '../ir/types'
 import type { Rule } from '../rules/types'
 
 export type PuzzleHelpExampleEdge = {
@@ -30,6 +30,12 @@ export type PuzzleLegendExample = {
   lines?: PuzzleHelpExampleEdge[]
   pearls?: Array<{ row: number; col: number; color: 'white' | 'black' }>
   filledCells?: Array<{ row: number; col: number; fill: 'green' | 'yellow' }>
+  yajilinCells?: Array<
+    { row: number; col: number } & (
+      | { clue: Extract<Clue, { kind: 'arrow' }> }
+      | { fill: 'black' | 'white' }
+    )
+  >
   filledTiles?: Array<{ row: number; col: number; fill: 'green' | 'yellow' }>
   sectors?: PuzzleLegendSectorMarker[]
 }

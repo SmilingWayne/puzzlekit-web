@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cellKey, edgeKey, sectorKey, tileKey, vertexKey } from '../ir/keys'
 import { createMasyuPuzzle } from '../ir/masyu'
 import { createSlitherPuzzle } from '../ir/slither'
+import { createYajilinPuzzle } from '../ir/yajilin'
 import type { RuleStep } from '../rules/types'
 import {
   appendTraceStatsStep,
@@ -153,6 +154,23 @@ describe('buildTraceChartStats', () => {
     expect(stats.coverageTotals.line).toBe(1)
     expect(stats.current.coverageRatios.line).toBe(1)
     expect(stats.current.coverageRatios.edge).toBe(0)
+  })
+
+  it('counts only open Yajilin cells and tracks all center lines', () => {
+    const puzzle = createYajilinPuzzle(1, 3)
+    puzzle.cells['0,0'] = { clue: { kind: 'arrow', direction: 'right', value: 1 } }
+    const stats = buildTraceChartStats(puzzle, [
+      makeStep(1, 'rule-a', 'Rule A', 1, [
+        { kind: 'line', lineKey: '0,0-0,1', from: 'unknown', to: 'blank' },
+        { kind: 'cell', cellKey: '0,1', fromFill: null, toFill: 'white' },
+      ]),
+      makeStep(2, 'rule-b', 'Rule B', 1, [
+        { kind: 'cell', cellKey: '0,2', fromFill: null, toFill: 'black' },
+      ]),
+    ], 2)
+    expect(stats.coverageTotals).toMatchObject({ cell: 2, line: 2 })
+    expect(stats.points.map((point) => point.coverageRatios.cell)).toEqual([0, 0.5, 1])
+    expect(stats.current.coverageRatios.line).toBe(0.5)
   })
 
   it('tracks cell coverage from filled cells', () => {

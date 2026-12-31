@@ -1,0 +1,29 @@
+## What it does
+
+Mark cells black or white to meet an arrow count. Sometimes you can cross
+out a line between two cells before you know which one is black.
+
+## When it triggers
+
+Look from a numbered arrow to the border. If you meet another numbered
+arrow pointing the same way, subtract its count and consider only the cells
+between them. Subtract any black cells already found in that stretch.
+
+If the remaining count is zero, mark all undecided cells there white.
+Otherwise, look for a count that requires **as many black cells as will fit**.
+Both cases can occur on the starting board.
+
+## Why it works
+
+The two arrows count exactly the same cells beyond the second arrow.
+Their difference counts just the stretch between them.
+
+Break the undecided cells into consecutive runs. In each run, group the cells
+into pairs from one end. Each pair can hold at most one black cell. A lone
+cell at the end can hold one more. If the count needs this full total, every
+run must reach its own maximum.
+
+- In an odd run, both ends must be black because you can start pairing from
+  either end. The only possible pattern alternates black and white.
+- In an even run, each pair needs exactly one black cell. Cross out the
+  connection within that pair because a line would require two white cells.

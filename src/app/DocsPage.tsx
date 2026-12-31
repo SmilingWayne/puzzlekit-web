@@ -5,15 +5,19 @@ import {
   useLocation,
   useParams,
 } from 'react-router-dom'
+import { puzzleRegistry } from '../domain/plugins/registry'
 import { DocsIndex } from '../features/docs/DocsIndex'
 import { RuleDocPage } from '../features/docs/RuleDocPage'
 import { getRuleDocEntry } from '../features/docs/ruleDocRegistry'
 import { WorkspaceHeader } from './WorkspaceHeader'
 import './workspace.css'
 
+const hasTechniques = (puzzleId: string | undefined) =>
+  Boolean(puzzleId && puzzleRegistry.get(puzzleId)?.getRules().length)
+
 const PuzzleDocsRoute = () => {
   const { puzzleId } = useParams()
-  return puzzleId === 'slitherlink' || puzzleId === 'masyu' ? (
+  return hasTechniques(puzzleId) ? (
     <DocsIndex puzzleId={puzzleId} />
   ) : (
     <Navigate replace to="/docs" />
@@ -29,11 +33,7 @@ const RuleDocsRoute = () => {
   ) : (
     <Navigate
       replace
-      to={
-        puzzleId === 'masyu' || puzzleId === 'slitherlink'
-          ? '/docs/' + puzzleId
-          : '/docs'
-      }
+      to={hasTechniques(puzzleId) ? '/docs/' + puzzleId : '/docs'}
     />
   )
 }

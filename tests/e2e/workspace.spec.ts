@@ -221,6 +221,7 @@ test('static technique examples share a compact header and allow manual comparis
   const width = (await page.locator('.top').boundingBox())!.width
   for (const route of [
     'masyu/rules/white-pearl-rule',
+    'yajilin/rules/yajilin-arrow',
     'slitherlink/rules/contiguous-three-run-boundaries',
   ]) {
     await page.goto(base + 'docs/' + route)

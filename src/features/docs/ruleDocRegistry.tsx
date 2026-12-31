@@ -29,6 +29,13 @@ import SectorParityInferenceRuleDoc from '../../../docs/content/slitherlink/rule
 import StrongInferenceRuleDoc from '../../../docs/content/slitherlink/rules/strong-inference.mdx'
 import VertexCandidateEdgePruningRuleDoc from '../../../docs/content/slitherlink/rules/vertex-candidate-edge-pruning.mdx'
 import VertexDegreeRuleDoc from '../../../docs/content/slitherlink/rules/vertex-degree.mdx'
+import YajilinBlocked from '../../../docs/content/yajilin/rules/blocked.mdx'
+import YajilinAdjacency from '../../../docs/content/yajilin/rules/adjacency.mdx'
+import YajilinArrow from '../../../docs/content/yajilin/rules/arrow.mdx'
+import YajilinDegree from '../../../docs/content/yajilin/rules/degree.mdx'
+import YajilinLoop from '../../../docs/content/yajilin/rules/loop.mdx'
+import YajilinParity from '../../../docs/content/yajilin/rules/parity.mdx'
+import YajilinStrong from '../../../docs/content/yajilin/rules/strong.mdx'
 import { puzzleRegistry } from '../../domain/plugins/registry'
 import type { Rule } from '../../domain/rules/types'
 import { ruleExamples, type RuleExampleData } from './ruleExamples'
@@ -50,6 +57,38 @@ const documentedContent: Record<
   string,
   { content: ComponentType; summary: string }
 > = {
+  'yajilin:yajilin-blocked': {
+    content: YajilinBlocked,
+    summary: 'Cross out every connection to a clue or black cell.',
+  },
+  'yajilin:yajilin-adjacency': {
+    content: YajilinAdjacency,
+    summary: 'Mark the cells beside a black cell white.',
+  },
+  'yajilin:yajilin-arrow': {
+    content: YajilinArrow,
+    summary:
+      'Use arrow counts and spacing to place black cells and exclude lines.',
+  },
+  'yajilin:yajilin-degree': {
+    content: YajilinDegree,
+    summary:
+      'Find cells with too few exits and complete the two lines through each white cell.',
+  },
+  'yajilin:yajilin-loop': {
+    content: YajilinLoop,
+    summary:
+      'Avoid closing a path while another white cell still needs a visit.',
+  },
+  'yajilin:yajilin-parity': {
+    content: YajilinParity,
+    summary:
+      'Use an even number of crossings to decide the last gap in a boundary.',
+  },
+  'yajilin:yajilin-strong': {
+    content: YajilinStrong,
+    summary: 'Compare choices to find a contradiction or a shared deduction.',
+  },
   'masyu:masyu-black-pearl-strong-inference': {
     content: Contradiction,
     summary:
@@ -146,11 +185,13 @@ const documentedContent: Record<
   },
   'slitherlink:clue-parity': {
     content: ClueParityRuleDoc,
-    summary: 'Combines even and odd clue counts to determine lines and crosses.',
+    summary:
+      'Combines even and odd clue counts to determine lines and crosses.',
   },
   'slitherlink:loop-blocks': {
     content: LoopBlocksRuleDoc,
-    summary: 'Removes edges outside every block that could contain the whole loop.',
+    summary:
+      'Removes edges outside every block that could contain the whole loop.',
   },
   'slitherlink:prevent-premature-loop': {
     content: PreventPrematureLoopRuleDoc,
@@ -224,6 +265,7 @@ const getCategory = (rule: Rule): string => {
     return 'Pearl Techniques'
   }
   if (
+    rule.id === 'yajilin-parity' ||
     rule.id.includes('loop') ||
     rule.id.includes('bridge') ||
     rule.id.includes('connectivity')

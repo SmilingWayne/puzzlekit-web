@@ -25,6 +25,7 @@ describe('DocsPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Slitherlink' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Yajilin' })).toBeVisible()
     expect(screen.queryByText(/draft|registered techniques/i)).toBeNull()
     expect(screen.getAllByText('Reasoning by contradiction')).toHaveLength(1)
     const nav = screen.getByRole('navigation', {
@@ -33,6 +34,18 @@ describe('DocsPage', () => {
     expect(
       within(nav).getByRole('link', { name: 'Techniques' }),
     ).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('keeps Yajilin technique links within their puzzle family', () => {
+    renderDocs('/docs/yajilin/rules/missing')
+    expect(
+      screen.getByRole('heading', { name: 'Yajilin Techniques' }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: /Arrow Counts/ })).toHaveAttribute(
+      'href',
+      '/docs/yajilin/rules/yajilin-arrow',
+    )
+    expect(screen.queryByRole('link', { name: /White Pearl Rule/ })).toBeNull()
   })
 
   it('renders a documented rule and its read-only example', () => {

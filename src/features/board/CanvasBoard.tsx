@@ -1,3 +1,5 @@
+import { puzzleRegistry } from '../../domain/plugins/registry'
+import { drawYajilinCell } from './yajilin'
 import { drawSector } from './sectors'
 import { PuzzleInfoButton } from '../puzzleInfo/PuzzleInfoButton'
 import { BoardLegendButton } from './BoardLegendButton'
@@ -66,9 +68,10 @@ const drawDecisionMark = (
   x2: number,
   y2: number,
   showBlankCross: boolean,
+  lineColor = '#38bdf8',
 ): void => {
   if (mark === 'line') {
-    ctx.strokeStyle = highlighted ? '#22d3ee' : '#38bdf8'
+    ctx.strokeStyle = highlighted ? '#22d3ee' : lineColor
     ctx.lineWidth = 4
     ctx.beginPath()
     ctx.moveTo(x1, y1)
@@ -120,6 +123,7 @@ export const CanvasBoard = ({
   branch = false,
   ariaLabel,
 }: Props) => {
+  const puzzleName = puzzleRegistry.get(pluginId)?.displayName ?? pluginId
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const shell = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState('')
@@ -193,9 +197,12 @@ export const CanvasBoard = ({
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
     const isMasyu = puzzle.puzzleType === 'masyu'
+    const isYajilin = puzzle.puzzleType === 'yajilin'
+    const centerLines = isMasyu || isYajilin
     const showGridLabels = displaySettings.showGridLabels ?? true
     const showHighlights = displaySettings.showHighlights ?? true
     const showCellColors = displaySettings.showCellColors ?? true
+    const showLoopDots = displaySettings.showLoopDots ?? true
     const showTiles = displaySettings.showTiles ?? true
     const showEdgeCrosses = displaySettings.showEdgeCrosses ?? true
     const showLineCrosses = displaySettings.showLineCrosses ?? true
@@ -229,7 +236,28 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showCellColors) {
+    const lines = Object.entries(puzzle.lines)
+    if (isYajilin) {
+      // A drawn segment already identifies each endpoint as a loop cell.
+      const onPath = new Set<string>()
+      for (const [line, state] of lines) {
+        if (state.mark === 'line') {
+          for (const key of line.split('-')) onPath.add(key)
+        }
+      }
+      for (const [key, cell] of Object.entries(puzzle.cells)) {
+        if (cell.fill === 'white' && (!showLoopDots || onPath.has(key)))
+          continue
+        const [r, c] = parseCellKey(key)
+        drawYajilinCell(
+          ctx,
+          cell,
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          CELL_SIZE,
+        )
+      }
+    } else if (!centerLines && showCellColors) {
       for (const [key, cell] of Object.entries(puzzle.cells)) {
         const fill = cell.fill
         const fillStyle = getColorFillStyle(fill, 0.24)
@@ -276,7 +304,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showHighlights && showCellColors) {
+    if (!centerLines && showHighlights && showCellColors) {
       for (const cell of highlightedColorCells) {
         const fill = puzzle.cells[cell]?.fill
         const [r, c] = parseCellKey(cell)
@@ -305,8 +333,8 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu || showGrid) {
-      ctx.strokeStyle = isMasyu ? '#94a3b8' : '#cbd5e1'
+    if (!centerLines || showGrid) {
+      ctx.strokeStyle = centerLines ? '#94a3b8' : '#cbd5e1'
       ctx.lineWidth = 1
       ctx.setLineDash(isMasyu ? [4, 4] : [])
       for (let r = 0; r <= puzzle.rows; r += 1) {
@@ -324,7 +352,7 @@ export const CanvasBoard = ({
       ctx.setLineDash([])
     }
 
-    if (isMasyu) {
+    if (centerLines) {
       ctx.strokeStyle = '#111827'
       ctx.lineWidth = 3
       ctx.strokeRect(
@@ -335,11 +363,11 @@ export const CanvasBoard = ({
       )
     }
 
-    for (const [key, cell] of Object.entries(puzzle.cells)) {
+    for (const [key, cell] of Object.entries(isYajilin ? {} : puzzle.cells)) {
       if (isMasyu && cell.clue?.kind !== 'pearl') {
         continue
       }
-      if (!isMasyu && cell.clue?.kind !== 'number') {
+      if (!centerLines && cell.clue?.kind !== 'number') {
         continue
       }
       const [r, c] = parseCellKey(key)
@@ -363,7 +391,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showSectorMarks) {
+    if (!centerLines && showSectorMarks) {
       for (const [key, sector] of Object.entries(puzzle.sectors)) {
         const mask = sector.constraintsMask ?? SECTOR_MASK_ALL
         if (mask === SECTOR_MASK_ALL) {
@@ -391,8 +419,28 @@ export const CanvasBoard = ({
       }
     }
 
-    if (isMasyu) {
-      for (const [line, state] of Object.entries(puzzle.lines ?? {})) {
+    if (centerLines) {
+      const highlights = new Set(showHighlights ? highlightedLines : [])
+      ctx.save()
+      if (isYajilin) ctx.lineCap = 'round'
+      for (const [line, state] of lines) {
+        if (
+          state.mark === 'unknown' ||
+          (state.mark === 'blank' && !showLineCrosses)
+        )
+          continue
+        const highlighted = highlights.has(line)
+        // Avoid ringing clues and black cells with redundant crosses after the step.
+        if (
+          isYajilin &&
+          state.mark === 'blank' &&
+          !highlighted &&
+          line.split('-').some((key) => {
+            const cell = puzzle.cells[key]
+            return cell?.clue || cell?.fill === 'black'
+          })
+        )
+          continue
         const [v1, v2] = parseLineKey(line)
         const x1 = PADDING + v1[1] * CELL_SIZE + CELL_SIZE / 2
         const y1 = PADDING + v1[0] * CELL_SIZE + CELL_SIZE / 2
@@ -401,14 +449,16 @@ export const CanvasBoard = ({
         drawDecisionMark(
           ctx,
           state.mark,
-          showHighlights && highlightedLines.includes(line),
+          highlighted,
           x1,
           y1,
           x2,
           y2,
           showLineCrosses,
+          isYajilin ? '#0284c7' : undefined,
         )
       }
+      ctx.restore()
     } else {
       for (const [edge, state] of Object.entries(puzzle.edges)) {
         const [v1, v2] = parseEdgeKey(edge)
@@ -429,7 +479,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (!isMasyu && showVertices) {
+    if (!centerLines && showVertices) {
       ctx.fillStyle = '#111827'
       for (let r = 0; r <= puzzle.rows; r += 1) {
         for (let c = 0; c <= puzzle.cols; c += 1) {
@@ -442,7 +492,7 @@ export const CanvasBoard = ({
       }
     }
 
-    if (showCoordinates && !isMasyu) {
+    if (showCoordinates && !centerLines) {
       ctx.fillStyle = '#64748b'
       ctx.font = '12px ui-monospace, monospace'
       ctx.textAlign = 'left'
@@ -682,12 +732,7 @@ export const CanvasBoard = ({
       <canvas
         ref={canvasRef}
         className="board-canvas"
-        aria-label={
-          ariaLabel ??
-          (pluginId === 'masyu'
-            ? 'Masyu solver canvas'
-            : 'Slitherlink solver canvas')
-        }
+        aria-label={ariaLabel ?? `${puzzleName} solver canvas`}
         style={{ width: displayWidth, height: displayHeight }}
       />
     </div>
@@ -697,7 +742,7 @@ export const CanvasBoard = ({
   return (
     <section className="board-card">
       <header className="board-tools">
-        <strong>{pluginId === 'masyu' ? 'Masyu' : 'Slitherlink'}</strong>
+        <strong>{puzzleName}</strong>
         <small>
           {puzzle.cols} × {puzzle.rows}
         </small>

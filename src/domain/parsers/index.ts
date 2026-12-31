@@ -1,6 +1,7 @@
 import type { PuzzleIR } from '../ir/types'
 import { penpaAdapter } from './penpa'
-import { slitherPuzzlinkAdapter } from './puzzlink'
+import { detectPuzzle } from './detect'
+import { puzzleRegistry } from '../plugins/registry'
 
 export type ParserFormat = 'puzzlink' | 'penpa'
 
@@ -8,12 +9,19 @@ export const parsePuzzleFromUrl = (input: string): PuzzleIR => {
   if (input.includes('penpa-edit')) {
     return penpaAdapter.decode(input)
   }
-  return slitherPuzzlinkAdapter.decode(input)
+  const [result] = detectPuzzle(input)
+  if (!result) throw new Error('Unsupported or invalid puzzle URL.')
+  return result.puzzle
 }
 
-export const encodePuzzleToUrl = (puzzle: PuzzleIR, format: ParserFormat): string => {
+export const encodePuzzleToUrl = (
+  puzzle: PuzzleIR,
+  format: ParserFormat,
+): string => {
   if (format === 'penpa') {
     return penpaAdapter.encode(puzzle)
   }
-  return slitherPuzzlinkAdapter.encode(puzzle)
+  const plugin = puzzleRegistry.get(puzzle.puzzleType)
+  if (!plugin) throw new Error('Unsupported puzzle type.')
+  return plugin.encode(puzzle)
 }

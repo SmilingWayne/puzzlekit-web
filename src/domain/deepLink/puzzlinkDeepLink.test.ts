@@ -16,6 +16,8 @@ describe('parsePuzzlinkDeepLink', () => {
   it.each([
     [SLITHER_PAYLOAD, 'slitherlink', 10, 10],
     [MASYU_PAYLOAD, 'masyu', 8, 14],
+    ['yajilin/4/5/22202020p', 'yajilin', 5, 4],
+    ['yajilin/b/10/10/0.p31g23l21g33f42g42l13g12p0./', 'yajilin', 10, 10],
   ])('loads canonical payload %s', (payload, pluginId, rows, cols) => {
     const result = parsePuzzlinkDeepLink(`?p=${encodeURIComponent(payload)}`)
 
@@ -31,6 +33,10 @@ describe('parsePuzzlinkDeepLink', () => {
 
   it.each([
     '?p=',
+    '?p=yajilin/o/4/5/22202020p',
+    '?p=yajilin/4/5/22202020p0.',
+    '?p=yajilin/4/5/22202020hh',
+    '?p=mashu/b/3/3/000',
     '?p=slither%2F3%2F3%2Fg0h&p=mashu%2F3%2F3%2F000',
     '?p=slitherlink%2F3%2F3%2Fg0h',
     '?p=masyu%2F3%2F3%2F000',

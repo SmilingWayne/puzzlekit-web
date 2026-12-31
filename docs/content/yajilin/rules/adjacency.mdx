@@ -1,0 +1,15 @@
+## What it does
+
+Put a white-cell dot in every undecided ordinary cell that shares a side
+with a black cell.
+
+## When it triggers
+
+Look immediately above, below, left and right of a newly shaded cell.
+Skip gray clues and cells already marked white.
+
+## Why it works
+
+Shading a side neighbor would make two black cells touch along an edge.
+That forces the neighbor onto the loop. A diagonal neighbor touches only at
+a corner, so it can still be black.

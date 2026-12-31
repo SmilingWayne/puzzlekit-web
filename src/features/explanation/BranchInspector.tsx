@@ -3,11 +3,12 @@ import { applyRuleDiffs } from '../../domain/rules/engine'
 import type {
   InferenceBranch,
   InferenceDetails,
+  RuleDiff,
 } from '../../domain/rules/types'
 import type { DisplaySettings } from '../solver/solverStore'
 import { playback } from '../solver/execution'
 import type { Transport } from '../solver/Player'
-import { changes } from './changes'
+import { changes, describeChange } from './changes'
 export const buildBranchPuzzle = (
   details: InferenceDetails,
   branch: InferenceBranch,
@@ -29,12 +30,46 @@ type View = {
   p: number
   playing: boolean
   settings: DisplaySettings
+  jump?: number
 }
-export function useBranch(speed: number) {
+// Each Yajilin decision has one stage in each surviving branch. For
+// placement trials it can already be part of the opening assumption.
+function decisionStages(branch: InferenceBranch, decisions: RuleDiff[]) {
+  const stages = new Map<string, number>()
+  const key = (diff: RuleDiff) => {
+    if (diff.kind === 'cell') return diff.cellKey + ':' + diff.toFill
+    if (diff.kind === 'line') return diff.lineKey + ':' + diff.to
+  }
+  const record = (diffs: RuleDiff[], stage: number) => {
+    for (const diff of diffs) {
+      const id = key(diff)
+      if (id) stages.set(id, stage)
+    }
+  }
+  record(branch.initialDiffs, 1)
+  branch.traceSteps.forEach((step, index) => record(step.diffs, index + 2))
+  return decisions.flatMap((diff) => {
+    const id = key(diff)
+    const stage = id && stages.get(id)
+    return stage ? [{ stage, label: describeChange(diff), diff }] : []
+  })
+}
+
+export function useBranch(speed: number, decisions?: RuleDiff[]) {
   const [view, set] = useState<View>()
   const branch =
     view?.details.branches.find((b) => b.id === view.id) ??
     view?.details.branches[0]
+  const sharedYajilin =
+    view?.details.basePuzzle.puzzleType === 'yajilin' &&
+    view.details.conclusion === 'shared-consequence'
+  const jumps = useMemo(
+    () =>
+      sharedYajilin && branch && branch.status !== 'contradiction' && decisions
+        ? decisionStages(branch, decisions)
+        : [],
+    [sharedYajilin, branch, decisions],
+  )
   const p = view?.p ?? 0
   const max = (branch?.traceSteps.length ?? 0) + 1
   const puzzle = useMemo(
@@ -85,8 +120,14 @@ export function useBranch(speed: number) {
     ...branch.traceSteps,
   ]
   const trial = branch.traceSteps[p - 2]
-  const seek = (target: number) =>
-    set({ ...view, p: Math.min(max, Math.max(0, target)), playing: false })
+  const selected = view.jump === undefined ? undefined : jumps[view.jump]
+  const seek = (target: number, jump?: number) =>
+    set({
+      ...view,
+      p: Math.min(max, Math.max(0, target)),
+      playing: false,
+      jump,
+    })
   const transport: Transport = {
     pointer: p,
     max,
@@ -96,7 +137,12 @@ export function useBranch(speed: number) {
     seek,
     next: () => seek(p + 1),
     toggle: () =>
-      set({ ...view, p: p === max ? 0 : p, playing: !view.playing }),
+      set({
+        ...view,
+        p: p === max ? 0 : p,
+        playing: !view.playing,
+        jump: undefined,
+      }),
     back: () => set(undefined),
   }
   const contradiction = p === max ? branch.contradiction : undefined
@@ -111,7 +157,7 @@ export function useBranch(speed: number) {
     highlightedEdges: trial?.affectedEdges ?? [],
     highlightedLines: trial?.affectedLines ?? [],
     highlightedColorTiles: trial?.affectedTiles ?? [],
-    trialDiffs: trial?.diffs,
+    trialDiffs: selected ? [selected.diff] : trial?.diffs,
     inferenceDiffs: p ? branch.initialDiffs : [],
     inferenceDiffRole: forced
       ? ('conclusion' as const)
@@ -124,7 +170,13 @@ export function useBranch(speed: number) {
         aria-label="Inference branch"
         value={branch.id}
         onChange={(e) =>
-          set({ ...view, id: e.target.value, p: 0, playing: false })
+          set({
+            ...view,
+            id: e.target.value,
+            p: 0,
+            playing: false,
+            jump: undefined,
+          })
         }
       >
         {view.details.branches.map((b) => (
@@ -133,19 +185,44 @@ export function useBranch(speed: number) {
           </option>
         ))}
       </select>
+      {jumps.length > 0 && (
+        <select
+          aria-label="Shared decisions"
+          value={view.jump ?? ''}
+          onChange={(e) => {
+            const index = Number(e.target.value)
+            seek(jumps[index].stage, index)
+          }}
+        >
+          <option value="" disabled>
+            Jump to a shared decision ({jumps.length})
+          </option>
+          {jumps.map(({ stage, label }, index) => (
+            <option key={label} value={index}>
+              {label} · Stage {stage}
+            </option>
+          ))}
+        </select>
+      )}
       {contradiction && (
         <div role="alert">
           <strong>Contradiction</strong> · {contradiction.message}
         </div>
       )}
-      {p === max && ['unresolved', 'exhausted'].includes(branch.status) && (
-        <p>No conclusion within the trial budget.</p>
-      )}
+      {p === max &&
+        !sharedYajilin &&
+        ['unresolved', 'exhausted'].includes(branch.status) && (
+          <p>No conclusion within the trial budget.</p>
+        )}
       {p === 0 && (
         <p>
-          {view.details.conclusion === 'shared-consequence'
-            ? 'Both branches imply the same consequence.'
-            : 'A contradiction rules out one branch and forces the alternative.'}
+          {sharedYajilin
+            ? branch.status === 'contradiction'
+              ? 'Follow this trial to see why it leads to a contradiction.'
+              : 'All surviving branches imply the listed decisions. Select one to see where this branch establishes it.'
+            : view.details.conclusion === 'shared-consequence'
+              ? 'Both branches imply the same consequence.'
+              : 'A contradiction rules out one branch and forces the alternative.'}
         </p>
       )}
       {p > 1 && (

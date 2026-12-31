@@ -1,15 +1,29 @@
+import type { ComponentType } from 'react'
 import { Link } from 'react-router-dom'
 import MasyuOverview from '../../../docs/content/masyu/overview.mdx'
 import SlitherlinkOverview from '../../../docs/content/slitherlink/overview.mdx'
+import YajilinOverview from '../../../docs/content/yajilin/overview.mdx'
 import { puzzleRegistry } from '../../domain/plugins/registry'
 import { getRuleDocPath, techniques } from './ruleDocRegistry'
 
-const familyOverviews = {
-  masyu: MasyuOverview,
-  slitherlink: SlitherlinkOverview,
+const families: Record<string, { Overview: ComponentType; summary: string }> = {
+  masyu: {
+    Overview: MasyuOverview,
+    summary: 'Follow turns and straight sections through the pearls.',
+  },
+  slitherlink: {
+    Overview: SlitherlinkOverview,
+    summary: 'Combine clue counts, vertex degrees and loop connectivity.',
+  },
+  yajilin: {
+    Overview: YajilinOverview,
+    summary:
+      'Count black cells along arrows and route the loop through the rest.',
+  },
 }
 
 export const DocsIndex = ({ puzzleId }: { puzzleId?: string }) => {
+  const Overview = puzzleId && families[puzzleId]?.Overview
   const plugins = puzzleRegistry
     .all()
     .filter((plugin) => plugin.getRules().length > 0)
@@ -26,13 +40,9 @@ export const DocsIndex = ({ puzzleId }: { puzzleId?: string }) => {
         <p>
           Choose a technique to see when it applies and which moves it forces.
         </p>
-        {puzzleId && puzzleId in familyOverviews ? (
+        {Overview ? (
           <div className="docs-prose docs-family-overview">
-            {(() => {
-              const Overview =
-                familyOverviews[puzzleId as keyof typeof familyOverviews]
-              return <Overview />
-            })()}
+            <Overview />
           </div>
         ) : null}
       </section>
@@ -49,10 +59,7 @@ export const DocsIndex = ({ puzzleId }: { puzzleId?: string }) => {
               <div>
                 <h2>{plugin.displayName}</h2>
                 <p>
-                  {entries.length} techniques ·{' '}
-                  {plugin.id === 'masyu'
-                    ? 'Follow turns and straight sections through the pearls.'
-                    : 'Combine clue counts, vertex degrees and loop connectivity.'}
+                  {entries.length} techniques · {families[plugin.id]?.summary}
                 </p>
               </div>
               {!puzzleId ? (

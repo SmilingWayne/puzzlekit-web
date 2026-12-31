@@ -1,0 +1,15 @@
+## What it does
+
+Cross out a connection that would close a loop too soon.
+
+## When it triggers
+
+Trace an open path. Its ends must be neighbors with an undecided connection
+between them. Find a white cell outside that path. It can be a single dot
+or part of another line.
+
+## Why it works
+
+Joining the ends would use both exits of every cell on the path. The
+remaining white cell could never join that loop. With no other known white
+cell, this argument alone cannot rule out the connection.

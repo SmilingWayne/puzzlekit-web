@@ -1,6 +1,6 @@
 # PuzzleKit Web
 
-[PuzzleKit Web](https://smilingwayne.github.io/puzzlekit-web/) is a pure frontend logic-puzzle tool for step-wise, explainable solving. It currently focuses on **Slitherlink** and **Masyu**.
+[PuzzleKit Web](https://smilingwayne.github.io/puzzlekit-web/) is a pure frontend logic-puzzle tool for step-wise, explainable solving. It supports **Slitherlink**, **Masyu**, and **Yajilin**.
 
 Watch a solution unfold one deduction at a time. Rewind to an earlier board,
 inspect the evidence behind a decision, then continue from the same history.
@@ -10,9 +10,11 @@ inspect the evidence behind a decision, then continue from the same history.
 ## Solver and Techniques
 
 - In **Solver** (`/`), choose **Open Puzzle** to paste a puzz.link, pzplus,
-  pzv, pzprxs or Penpa+ URL. Try either sample, or create a puzzle using
-  the external [Slitherlink](https://puzz.link/p?slither) and
-  [Masyu](https://puzz.link/p?mashu) editors.
+  pzv or pzprxs URL. Slitherlink and Masyu also accept Penpa+ URLs.
+  Try a built-in sample or use the external
+  [Slitherlink](https://puzz.link/p?slither),
+  [Masyu](https://puzz.link/p?mashu), or
+  [Yajilin](https://puzz.link/p?yajilin) editor.
 - **Play** follows existing history and generates new steps at the end.
   **Solve** resumes from the latest generated step. Stop at any time.
   Each Solve run has a 120-second limit. A stalled board has no further
@@ -35,7 +37,7 @@ after the release containing this script. Review and install it. For local
 testing, use the same path on the Vite server or import
 `public/puzzlekit.user.js` in the manager.
 
-On standard Slitherlink and Masyu puzzle URLs at puzz.link, pzplus.tck.mn
+On standard Slitherlink, Masyu, and Yajilin puzzle URLs at puzz.link, pzplus.tck.mn
 and pzv.jp, select **Open in PuzzleKit** to open the original puzzle in a
 new tab. Only the puzzle payload travels with the link. The launcher
 leaves player progress on the original site. Its destination is the public
@@ -79,6 +81,28 @@ Target specific datasets or puzzle IDs while developing:
 pnpm benchmark:solve --dataset dataset/public/masyu.json --ids masyu-20x20-8268975,masyu-25x25-988309
 ```
 
+For Yajilin, first try the small public manifest. To reproduce a larger run
+with the sibling `puzzlekit-dataset` checkout, generate a fixed-seed sample of
+1,000 standard puzzles, then benchmark the private manifest.
+
+```bash
+pnpm benchmark:solve --dataset dataset/public/yajilin.json
+pnpm exec tsx scripts/sample-yajilin.ts
+pnpm benchmark:solve --dataset dataset/private/yajilin.json
+```
+
+Optionally, use a local pzprjs build to compare the original and exported
+clues and check every solved loop and black cell placement. The verifier
+uses `../pzprjs/dist/js/pzpr.js` by default. To use a different build, set
+`PUZZLEKIT_PZPRJS` to the path of its JavaScript file.
+
+```bash
+pnpm exec tsx scripts/verify-yajilin.ts dataset/private/yajilin.json
+```
+
+See the [Yajilin benchmark notes](docs/YAJILIN_BENCHMARK.md) for the sample,
+solve rate, and timing results.
+
 Useful options:
 
 ```text
@@ -111,10 +135,12 @@ Solver accepts canonical puzz.link-compatible payloads through the `p` query par
 ```text
 https://smilingwayne.github.io/puzzlekit-web/?p=slither/10/10/...
 https://smilingwayne.github.io/puzzlekit-web/?p=mashu/14/8/...
+https://smilingwayne.github.io/puzzlekit-web/?p=yajilin/b/5/5/2120t4111a
 ```
 
-Deep links support the compact `slither/...` and `mashu/...` payload forms only. Full puzz.link,
-pzplus, pzv, pzprxs, and Penpa+ URLs remain supported through the existing manual URL import controls.
+Deep links take a compact payload. Paste full URLs in **Open Puzzle**.
+For Yajilin, use standard arrow clues. Regional Yajilin and the outside-only
+variant have different rules and are unsupported.
 
 ## Architecture Snapshot
 
@@ -152,6 +178,7 @@ GitHub Pages deployment is triggered by pushing a `v*` tag. Vite copies the stan
 - `docs/MASYU_AGENT_BRIEF.md`: active low-token Masyu onboarding brief.
 - `docs/techniques/slitherlink.md`: Slitherlink technique notes.
 - `docs/techniques/masyu.md`: Masyu technique notes.
+- [Yajilin technique notes](docs/techniques/yajilin.md) cover arrow counts, loop constraints, and branch inspection.
 - `docs/legacy/`: older plans and research notes kept for reference only.
 
 ## Why This Project Exists

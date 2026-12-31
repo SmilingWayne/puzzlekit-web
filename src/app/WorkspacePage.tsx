@@ -18,7 +18,7 @@ function Workspace() {
   const [charts, setCharts] = useState(false)
   useEffect(() => () => useSolverStore.getState().stop(), [])
   const step = s.steps[s.pointer - 1]
-  const { active, enter } = useBranch(s.speed)
+  const { active, enter } = useBranch(s.speed, step?.diffs)
   const inspect = step?.inferenceDetails
     ? () => {
         s.stop()

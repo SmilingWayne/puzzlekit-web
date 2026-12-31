@@ -1,15 +1,17 @@
+import { PUZZLINK_MAX_GRID_SIZE } from '../parsers/puzzlink/path'
 import type { PuzzleIR } from '../ir/types'
 import { puzzleRegistry } from '../plugins/registry'
 
 export const PUZZLINK_DEEP_LINK_PARAM = 'p'
 export const PUZZLINK_DEEP_LINK_MAX_LENGTH = 8192
-export const PUZZLINK_DEEP_LINK_MAX_GRID_SIZE = 100
+export const PUZZLINK_DEEP_LINK_MAX_GRID_SIZE = PUZZLINK_MAX_GRID_SIZE
 
-type SupportedDeepLinkType = 'slither' | 'mashu'
+type SupportedDeepLinkType = 'slither' | 'mashu' | 'yajilin'
 
 const pluginIds: Record<SupportedDeepLinkType, string> = {
   slither: 'slitherlink',
   mashu: 'masyu',
+  yajilin: 'yajilin',
 }
 
 export type PuzzlinkDeepLinkResult =
@@ -30,10 +32,14 @@ const invalid = (message: string): PuzzlinkDeepLinkResult => ({
 
 const getCanonicalPayload = (url: string): string => {
   const parsed = new URL(url)
-  return decodeURIComponent(parsed.search.replace(/^\?/, '')).split('&')[0] ?? ''
+  return (
+    decodeURIComponent(parsed.search.replace(/^\?/, '')).split('&')[0] ?? ''
+  )
 }
 
-export const parsePuzzlinkDeepLink = (search: string): PuzzlinkDeepLinkResult => {
+export const parsePuzzlinkDeepLink = (
+  search: string,
+): PuzzlinkDeepLinkResult => {
   const params = new URLSearchParams(search)
   const values = params.getAll(PUZZLINK_DEEP_LINK_PARAM)
 
@@ -49,12 +55,17 @@ export const parsePuzzlinkDeepLink = (search: string): PuzzlinkDeepLinkResult =>
     return invalid('the "p" parameter cannot be empty.')
   }
   if (payload.length > PUZZLINK_DEEP_LINK_MAX_LENGTH) {
-    return invalid(`the payload exceeds ${PUZZLINK_DEEP_LINK_MAX_LENGTH} characters.`)
+    return invalid(
+      `the payload exceeds ${PUZZLINK_DEEP_LINK_MAX_LENGTH} characters.`,
+    )
   }
 
-  const match = /^(slither|mashu)\/([1-9]\d*)\/([1-9]\d*)\/([0-9a-z.]+)$/.exec(payload)
+  const match =
+    /^(slither|mashu|yajilin)\/(?:b\/)?([1-9]\d*)\/([1-9]\d*)\/[0-9a-z.]+\/?$/.exec(
+      payload,
+    )
   if (!match) {
-    return invalid('expected canonical "slither/<cols>/<rows>/<body>" or "mashu/<cols>/<rows>/<body>" data.')
+    return invalid('expected canonical Slitherlink, Masyu or Yajilin data.')
   }
 
   const type = match[1] as SupportedDeepLinkType
@@ -68,7 +79,9 @@ export const parsePuzzlinkDeepLink = (search: string): PuzzlinkDeepLinkResult =>
     cols > PUZZLINK_DEEP_LINK_MAX_GRID_SIZE ||
     rows > PUZZLINK_DEEP_LINK_MAX_GRID_SIZE
   ) {
-    return invalid(`grid dimensions must not exceed ${PUZZLINK_DEEP_LINK_MAX_GRID_SIZE} x ${PUZZLINK_DEEP_LINK_MAX_GRID_SIZE}.`)
+    return invalid(
+      `grid dimensions must not exceed ${PUZZLINK_DEEP_LINK_MAX_GRID_SIZE} x ${PUZZLINK_DEEP_LINK_MAX_GRID_SIZE}.`,
+    )
   }
 
   const pluginId = pluginIds[type]
@@ -82,7 +95,9 @@ export const parsePuzzlinkDeepLink = (search: string): PuzzlinkDeepLinkResult =>
     const puzzle = plugin.parse(sourceUrl)
     const canonicalPayload = getCanonicalPayload(plugin.encode(puzzle))
     if (canonicalPayload !== payload) {
-      return invalid('the payload is damaged, incomplete, or not in canonical puzz.link form.')
+      return invalid(
+        'the payload is damaged, incomplete, or not in canonical puzz.link form.',
+      )
     }
     return { status: 'valid', payload, pluginId, sourceUrl, puzzle }
   } catch (error) {

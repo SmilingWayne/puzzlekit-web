@@ -6,6 +6,7 @@ import { StatsPanel } from '../stats/StatsPanel'
 import {
   DEFAULT_MASYU_SAMPLE_URL,
   DEFAULT_SLITHERLINK_SAMPLE_URL,
+  DEFAULT_YAJILIN_SAMPLE_URL,
   useSolverStore,
 } from './solverStore'
 
@@ -78,7 +79,8 @@ function OpenPuzzle({ close }: { close: () => void }) {
         </label>
         {choices?.length === 0 && (
           <p role="alert">
-            Import failed. Check the URL and try a Slitherlink or Masyu puzzle.
+            Import failed. Check the URL and try a Slitherlink, Masyu or Yajilin
+            puzzle.
           </p>
         )}
         {choices && choices.length > 1 && (
@@ -104,7 +106,8 @@ function OpenPuzzle({ close }: { close: () => void }) {
       <button onClick={() => open(DEFAULT_SLITHERLINK_SAMPLE_URL)}>
         Slitherlink
       </button>{' '}
-      <button onClick={() => open(DEFAULT_MASYU_SAMPLE_URL)}>Masyu</button>
+      <button onClick={() => open(DEFAULT_MASYU_SAMPLE_URL)}>Masyu</button>{' '}
+      <button onClick={() => open(DEFAULT_YAJILIN_SAMPLE_URL)}>Yajilin</button>
       <h3>Create on puzz.link</h3>
       <a href="https://puzz.link/p?slither" target="_blank" rel="noreferrer">
         Slitherlink editor ↗
@@ -112,6 +115,10 @@ function OpenPuzzle({ close }: { close: () => void }) {
       ·{' '}
       <a href="https://puzz.link/p?mashu" target="_blank" rel="noreferrer">
         Masyu editor ↗
+      </a>{' '}
+      ·{' '}
+      <a href="https://puzz.link/p?yajilin" target="_blank" rel="noreferrer">
+        Yajilin editor ↗
       </a>
     </Dialog>
   )

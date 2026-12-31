@@ -98,6 +98,7 @@ export type InferenceDetails = {
     | 'slither-color-assumption'
     | 'slither-sector-parity'
     | 'masyu-strong'
+    | 'yajilin-strong'
   conclusion: 'opposite-branch' | 'shared-consequence'
   basePuzzle: PuzzleIR
   defaultBranchId: string

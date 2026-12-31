@@ -1,0 +1,28 @@
+## What it does
+
+Decide a cell color or a connection by ruling out one choice. Sometimes
+several choices force the same decisions elsewhere while the original
+choice stays open.
+
+## When it triggers
+
+When direct deductions stop, try both colors of an undecided cell or try
+drawing and excluding one segment. If neither test yields a move, the
+solver can also compare every way to place the black cells for one arrow.
+It skips large sets of placements.
+
+Select **Inspect branches** to follow the forced moves in each trial.
+For example, shading a cell might block the only remaining exit of a
+white neighbor. For a common conclusion, choose **Jump to a shared decision**
+in each surviving branch to see which step establishes it.
+
+## Why it works
+
+Every solution must use one of the tested alternatives for the chosen
+cell, segment or arrow. Discard a trial only if it leads to a contradiction.
+If only one choice remains, it is forced. If several remain, keep any
+decision they all share.
+
+A trial that reaches its limit still counts as a possibility. This is also
+why the solver must consider every placement for an arrow before using
+their common decisions.

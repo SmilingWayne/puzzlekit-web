@@ -1,3 +1,4 @@
+import { analyzeYajilinCompletion } from './yajilin/completion'
 import type { PuzzleIR } from '../ir/types'
 import { analyzeMasyuCompletion } from './masyu/completion'
 import { analyzeSlitherCompletion } from './slither/completion'
@@ -28,6 +29,7 @@ export const analyzePuzzleCompletion = (
   if (pluginId === 'slitherlink') {
     return analyzeSlitherCompletion(puzzle)
   }
+  if (pluginId === 'yajilin') return analyzeYajilinCompletion(puzzle)
   if (pluginId === 'masyu') {
     return analyzeMasyuCompletion(puzzle)
   }

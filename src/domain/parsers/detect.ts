@@ -1,5 +1,5 @@
 import { puzzleRegistry } from '../plugins/registry'
-import { PUZZLINK_DEEP_LINK_MAX_GRID_SIZE as max } from '../deepLink/puzzlinkDeepLink'
+import { PUZZLINK_MAX_GRID_SIZE as max } from './puzzlink/path'
 
 // The older text decoders tolerate partially packed puzzle data. Check
 // dimensions and invalid tokens before allocating or replacing a session.
@@ -59,7 +59,9 @@ export function detectPuzzle(input: string) {
   }
   return puzzleRegistry
     .all()
-    .filter((p) => p.id === 'masyu' || p.id === 'slitherlink')
+    .filter(
+      (p) => p.id === 'masyu' || p.id === 'slitherlink' || p.id === 'yajilin',
+    )
     .flatMap((plugin) => {
       try {
         const puzzle = plugin.parse(input)

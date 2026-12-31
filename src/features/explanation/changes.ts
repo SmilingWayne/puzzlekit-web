@@ -7,6 +7,12 @@ function label(diff: RuleDiff) {
     if (diff.to === 'blank') return diff.kind + ' cross'
     return diff.kind
   }
+  if (
+    diff.kind === 'cell' &&
+    (diff.toFill === 'black' || diff.toFill === 'white')
+  ) {
+    return diff.toFill + ' cell'
+  }
   return diff.kind
 }
 export function changes(diffs: RuleDiff[]) {

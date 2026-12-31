@@ -266,10 +266,14 @@ export const createTraceStatsCache = (
     narrowedVertexKeys[key] = false
   }
 
+  // Only open cells can acquire a black or white decision in Yajilin.
+  const excludedCells = initialPuzzle.puzzleType === 'yajilin'
+    ? Object.values(initialPuzzle.cells).filter((cell) => cell.clue).length
+    : 0
   const coverageTotals: Record<LiveStatsCoverageSource, number> = {
     edge: Object.keys(initialPuzzle.edges).length,
     line: Object.keys(initialPuzzle.lines).length,
-    cell: initialPuzzle.rows * initialPuzzle.cols,
+    cell: initialPuzzle.rows * initialPuzzle.cols - excludedCells,
     tile: Object.keys(initialPuzzle.tiles).length,
     vertex: Object.keys(initialPuzzle.vertices).length,
     sector: Object.keys(initialPuzzle.sectors).length,

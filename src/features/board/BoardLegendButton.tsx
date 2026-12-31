@@ -1,3 +1,4 @@
+import { drawYajilinCell } from './yajilin'
 import { drawSector, sectorMasks } from './sectors'
 import { useEffect, useMemo, useRef } from 'react'
 import { puzzleRegistry } from '../../domain/plugins/registry'
@@ -80,15 +81,24 @@ const BoardLegendCanvas = ({
     const gridHeight = cellSize * example.rows
     const offsetX = (LEGEND_WIDTH - gridWidth) / 2
     const offsetY = (LEGEND_HEIGHT - gridHeight) / 2
-    const isMasyuExample = Boolean(
-      example.lines?.length ||
-      example.pearls?.length ||
-      example.filledTiles?.length,
+    const dashed = Boolean(
+      example.pearls?.length || example.filledTiles?.length,
     )
+    const centerLines = dashed || example.yajilinCells || example.lines?.length
 
     ctx.clearRect(0, 0, LEGEND_WIDTH, LEGEND_HEIGHT)
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, LEGEND_WIDTH, LEGEND_HEIGHT)
+
+    for (const cell of example.yajilinCells ?? []) {
+      drawYajilinCell(
+        ctx,
+        cell,
+        offsetX + cell.col * cellSize,
+        offsetY + cell.row * cellSize,
+        cellSize,
+      )
+    }
 
     for (const cell of example.filledCells ?? []) {
       ctx.fillStyle =
@@ -116,9 +126,9 @@ const BoardLegendCanvas = ({
       )
     }
 
-    ctx.strokeStyle = isMasyuExample ? '#94a3b8' : '#cbd5e1'
+    ctx.strokeStyle = centerLines ? '#94a3b8' : '#cbd5e1'
     ctx.lineWidth = 1
-    ctx.setLineDash(isMasyuExample ? [4, 4] : [])
+    ctx.setLineDash(dashed ? [4, 4] : [])
     for (let row = 0; row <= example.rows; row += 1) {
       const y = offsetY + row * cellSize
       ctx.beginPath()
@@ -135,7 +145,7 @@ const BoardLegendCanvas = ({
     }
     ctx.setLineDash([])
 
-    if (isMasyuExample) {
+    if (centerLines) {
       ctx.strokeStyle = '#111827'
       ctx.lineWidth = 2
       ctx.strokeRect(offsetX, offsetY, gridWidth, gridHeight)
@@ -252,7 +262,7 @@ const BoardLegendCanvas = ({
     }
 
     ctx.fillStyle = '#111827'
-    if (!isMasyuExample) {
+    if (!centerLines) {
       for (let row = 0; row <= example.rows; row += 1) {
         for (let col = 0; col <= example.cols; col += 1) {
           ctx.beginPath()
