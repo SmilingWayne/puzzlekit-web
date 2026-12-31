@@ -1,5 +1,6 @@
 import { cellKey, parseCellKey } from '../../../ir/keys'
 import type { EdgeDiff, Rule } from '../../types'
+import { explainParity } from './explainParity'
 import { getEdgeAdjacentCellKeys } from './shared'
 
 // One bit per face, bit zero for the constant. Outside has color zero.
@@ -60,11 +61,13 @@ export const clueParityRule: Rule = {
       clues.push(key)
     }
     const diffs: EdgeDiff[] = []
+    const proofs: bigint[] = []
     let used = 0n
     for (const key in puzzle.edges) {
       if (puzzle.edges[key].mark !== 'unknown') continue
       const { bits, sources } = reduce(edgeBits(key))
       if (bits > 1n) continue
+      proofs.push(sources)
       used |= sources
       diffs.push({
         kind: 'edge',
@@ -74,9 +77,20 @@ export const clueParityRule: Rule = {
       })
     }
     if (!diffs.length) return null
+    // Only rows inserted before the clues describe colors known before this step.
+    function knownColor(key: string) {
+      let bits = faces.get(key) ?? 0n
+      while (bits > 1n) {
+        const row = basis.get(pivot(bits & ~1n))
+        if (!row || row.sources) break
+        bits ^= row.bits
+      }
+      return bits
+    }
     return {
-      message:
-        'Combine the highlighted clue parities with known edges. Repeated colors cancel. An odd difference forces a line and an even difference forces a cross.',
+      get message() {
+        return explainParity(puzzle, clues, diffs, proofs, knownColor)
+      },
       affectedCells: clues.filter((_, i) => (used & (1n << BigInt(i))) !== 0n),
       diffs,
     }

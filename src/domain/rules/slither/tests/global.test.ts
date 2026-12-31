@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import { getCellEdgeKeys } from '../../../ir/keys'
 import { createSlitherPuzzle } from '../../../ir/slither'
+import { decodeSlitherFromPuzzlink } from '../../../parsers/puzzlink'
+import { runNextRule } from '../../engine'
+import { slitherRules } from '../rules'
 import { clueParityRule } from '../rules/clueParity'
 import { loopBlocksRule } from '../rules/loopBlocks'
 import { getEdgeDiffKeys, setClue } from './testUtils'
@@ -14,6 +17,18 @@ it('cancels the shared edge of two border clues to determine its extension', () 
   expect(clueParityRule.apply(puzzle)?.diffs).toEqual([
     { kind: 'edge', edgeKey: '2,1-2,2', from: 'unknown', to: 'blank' },
   ])
+})
+
+it('explains the shared neighbors and reuses their color relation in one step', () => {
+  let puzzle = decodeSlitherFromPuzzlink(
+    'https://puzz.link/p?slither/5/5/g77272ca27277c',
+  )
+  for (let n = 1; n <= 10; n++)
+    puzzle = runNextRule(puzzle, slitherRules, n).nextPuzzle
+  const result = clueParityRule.apply(puzzle)!
+  expect(result.diffs).toHaveLength(5)
+  expect(result.message).toContain('R4C1 and R5C2 share three neighbors')
+  expect(result.message).toContain('Use R3C1 = R3C2 from above')
 })
 
 it('keeps both cycles at a cut vertex until a line selects one', () => {
