@@ -1,7 +1,30 @@
-import { cellKey, edgeKey } from '../../../ir/keys'
+import { cellKey, edgeKey, getCellEdgeKeys } from '../../../ir/keys'
 import type { EdgeMark, PuzzleIR } from '../../../ir/types'
 import type { Rule, RuleApplication } from '../../types'
-import { formatCellRunLabel, isClueThree } from './shared'
+import { formatCellRunLabel, isClueThree, satisfiesClues } from './shared'
+
+// With the shared edge blank the other six edges form the entire loop.
+const pairCanBeLoop = (
+  puzzle: PuzzleIR,
+  r: number,
+  c: number,
+  horizontal: boolean,
+) => {
+  const perimeter = new Set(getCellEdgeKeys(r, c))
+  for (const key of getCellEdgeKeys(
+    horizontal ? r : r + 1,
+    horizontal ? c + 1 : c,
+  )) {
+    if (!perimeter.delete(key)) perimeter.add(key)
+  }
+  if (!satisfiesClues(puzzle, (key) => perimeter.has(key))) return false
+  for (const key in puzzle.edges) {
+    const mark = puzzle.edges[key].mark
+    if (mark === 'line' && !perimeter.has(key)) return false
+    if (mark === 'blank' && perimeter.has(key)) return false
+  }
+  return true
+}
 
 export const createContiguousThreeRunBoundariesRule = (): Rule => ({
   id: 'contiguous-three-run-boundaries',
@@ -47,6 +70,13 @@ export const createContiguousThreeRunBoundariesRule = (): Rule => ({
           boundaryCol += 1
         ) {
           const key = edgeKey([r, boundaryCol], [r + 1, boundaryCol])
+          if (
+            boundaryCol === cEnd &&
+            cEnd === cStart + 1 &&
+            puzzle.edges[key].mark === 'unknown' &&
+            pairCanBeLoop(puzzle, r, cStart, true)
+          )
+            continue
           runAddedAny = decideUnknownEdge(key, 'line') || runAddedAny
         }
 
@@ -93,6 +123,13 @@ export const createContiguousThreeRunBoundariesRule = (): Rule => ({
           boundaryRow += 1
         ) {
           const key = edgeKey([boundaryRow, c], [boundaryRow, c + 1])
+          if (
+            boundaryRow === rEnd &&
+            rEnd === rStart + 1 &&
+            puzzle.edges[key].mark === 'unknown' &&
+            pairCanBeLoop(puzzle, rStart, c, false)
+          )
+            continue
           runAddedAny = decideUnknownEdge(key, 'line') || runAddedAny
         }
 
@@ -121,8 +158,8 @@ export const createContiguousThreeRunBoundariesRule = (): Rule => ({
     return {
       message:
         firstExample !== null
-          ? `Adjacent 3s at ${firstExample}: every edge perpendicular to the run is a line, and each shared edge cannot continue straight beyond the run.`
-          : 'Adjacent 3s: every edge perpendicular to the run is a line, and each shared edge cannot continue straight beyond the run.',
+          ? `Adjacent 3s at ${firstExample}: draw the two end edges and block straight extensions. Draw a shared edge only if the six-edge loop is impossible.`
+          : 'Adjacent 3s: draw the two end edges and block straight extensions. Draw a shared edge only if the six-edge loop is impossible.',
       diffs: [...decidedEdges.entries()].map(([k, to]) => ({
         kind: 'edge' as const,
         edgeKey: k,

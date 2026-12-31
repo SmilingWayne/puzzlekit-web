@@ -102,7 +102,7 @@ describe('slither prevent premature loop rule', () => {
     expect(antiLoopRuleIdx).toBe(cutColorRuleIdx + 1)
   })
 
-  it('marks an unknown edge blank when it would close a loop', () => {
+  it('allows a final closure unless it would leave a clue unsatisfied', () => {
     const puzzle = createSlitherPuzzle(2, 2)
     const top = edgeKey([0, 0], [0, 1])
     const right = edgeKey([0, 1], [1, 1])
@@ -112,6 +112,8 @@ describe('slither prevent premature loop rule', () => {
     puzzle.edges[right].mark = 'line'
     puzzle.edges[bottom].mark = 'line'
 
+    expect(antiLoopRule.apply(puzzle)).toBeNull()
+    setClue(puzzle, 1, 1, 1)
     const result = antiLoopRule.apply(puzzle)
 
     expect(result).not.toBeNull()

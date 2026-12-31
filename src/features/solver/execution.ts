@@ -4,7 +4,7 @@ import { runNextRule } from '../../domain/rules/engine'
 import type { RuleStep } from '../../domain/rules/types'
 
 export const playback = {
-  timeoutMs: 60000,
+  timeoutMs: 120_000,
   intervalMs: 1700,
   speeds: [0.5, 1, 2, 4, 8],
 }

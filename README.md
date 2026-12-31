@@ -15,7 +15,7 @@ inspect the evidence behind a decision, then continue from the same history.
   [Masyu](https://puzz.link/p?mashu) editors.
 - **Play** follows existing history and generates new steps at the end.
   **Solve** resumes from the latest generated step. Stop at any time.
-  Each Solve run has a 60-second limit. A stalled board has no further
+  Each Solve run has a 120-second limit. A stalled board has no further
   deductions available under the current rules and budgets.
 - Select a history entry or drag the timeline to review a position.
   Expand **Changed** to see individual decisions. **Inspect branches**

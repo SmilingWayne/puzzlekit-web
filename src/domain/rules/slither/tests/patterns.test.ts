@@ -14,6 +14,16 @@ describe('slither contiguous 3-run boundaries rule', () => {
     throw new Error('Expected contiguous-three-run-boundaries rule')
   }
 
+  it('leaves the shared edge open when the six-edge perimeter can be the answer', () => {
+    const puzzle = decodeSlitherFromPuzzlink(
+      'https://puzz.link/p?slither/2/1/3d',
+    )
+    expect(getEdgeDiffKeys(threeRunRule.apply(puzzle))).toEqual([
+      '0,0-1,0',
+      '0,2-1,2',
+    ])
+  })
+
   it('forces all vertical run boundaries for a horizontal 3-run', () => {
     const puzzle = createSlitherPuzzle(4, 5)
     setClue(puzzle, 1, 1, 3)

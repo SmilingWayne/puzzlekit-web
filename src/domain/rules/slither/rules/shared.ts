@@ -1,4 +1,4 @@
-import { cellKey, parseCellKey, parseEdgeKey, parseSectorKey } from '../../../ir/keys'
+import { getCellEdgeKeys, cellKey, parseCellKey, parseEdgeKey, parseSectorKey } from '../../../ir/keys'
 import {
   SECTOR_MASK_ONLY_0,
   SECTOR_MASK_ONLY_1,
@@ -106,4 +106,14 @@ export const maskForExactLineCount = (lineCount: number): SectorConstraintMask =
   if (lineCount === 0) return SECTOR_MASK_ONLY_0
   if (lineCount === 1) return SECTOR_MASK_ONLY_1
   return SECTOR_MASK_ONLY_2
+}
+
+// A candidate cycle must account for every clue with all other edges blank.
+export const satisfiesClues = (puzzle: PuzzleIR, onCycle: (key: string) => boolean) => {
+  for (const key in puzzle.cells) {
+    const clue = puzzle.cells[key].clue
+    if (clue?.kind !== 'number' || clue.value === '?') continue
+    if (getCellEdgeKeys(...parseCellKey(key)).filter(onCycle).length !== clue.value) return false
+  }
+  return true
 }
