@@ -19,19 +19,20 @@ describe('DocsPage', () => {
     renderDocs('/docs')
 
     expect(
-      screen.getByRole('heading', { name: 'Rule Documentation' }),
+      screen.getByRole('heading', { name: 'Techniques' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Masyu' })).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Slitherlink' }),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/draft|registered techniques/i)).toBeNull()
+    expect(screen.getAllByText('Reasoning by contradiction')).toHaveLength(1)
     const nav = screen.getByRole('navigation', {
       name: /workspace navigation/i,
     })
-    expect(within(nav).getByRole('link', { name: 'Docs' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    expect(
+      within(nav).getByRole('link', { name: 'Techniques' }),
+    ).toHaveAttribute('aria-current', 'page')
   })
 
   it('renders a documented rule and its read-only example', () => {
@@ -40,12 +41,17 @@ describe('DocsPage', () => {
     expect(
       screen.getByRole('heading', { name: 'White Pearl Rule', level: 1 }),
     ).toBeInTheDocument()
-    expect(screen.getByText('documented')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Play deduction' }),
-    ).toBeInTheDocument()
+    expect(screen.queryByText('documented')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Play deduction' })).toBeNull()
     expect(
       screen.getByLabelText('Rule documentation example: horizontal-exit'),
     ).toBeInTheDocument()
   })
+})
+it('redirects an unpublished legacy rule to the family overview', () => {
+  renderDocs('/docs/masyu/rules/masyu-cut-parity')
+  expect(
+    screen.getByRole('heading', { name: 'Masyu Techniques' }),
+  ).toBeVisible()
+  expect(screen.queryByText(/draft|in progress/i)).toBeNull()
 })

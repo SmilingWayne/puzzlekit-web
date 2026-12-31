@@ -1,14 +1,3 @@
-/*
-  Scroll the app inside #root instead of the document. Solver is usually taller than Editor;
-  when the vertical scrollbar attaches to <body>, its presence can change the content width and
-  make the two-column grid's left column a different width in px between routes. A dedicated
-  scrollport with overflow-y: scroll keeps the track reserved consistently.
-*/
-html {
-  height: 100%;
-  scrollbar-gutter: stable;
-}
-
 :root {
   font-family:
     Inter,
@@ -40,5 +29,5 @@ body {
 #root {
   height: 100%;
   overflow-x: hidden;
-  overflow-y: scroll;
+  overflow-y: auto;
 }

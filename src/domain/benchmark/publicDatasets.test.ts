@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { validateBenchmarkManifest } from '../../domain/benchmark'
 import { puzzleRegistry } from '../../domain/plugins/registry'
-import { publicDatasetManifests } from './publicDatasets'
+import masyu from '../../../dataset/public/masyu.json'
+import slither from '../../../dataset/public/slitherlink.example.json'
+const publicDatasetManifests = [masyu, slither]
 
 describe('public datasets', () => {
   it('provides a valid, categorized, and parseable Masyu manifest', () => {
@@ -72,4 +74,13 @@ describe('public datasets', () => {
       expect(puzzle.rows).toBe(item.height)
     }
   })
+})
+it('preserves the complete, parseable Slitherlink manifest', () => {
+  const { items } = validateBenchmarkManifest(slither)
+  expect(items).toHaveLength(56)
+  expect(new Set(items.map((i) => i.id)).size).toBe(56)
+  for (const item of items) {
+    const puzzle = puzzleRegistry.get('slitherlink')!.parse(item.sourceUrl)
+    expect([puzzle.cols, puzzle.rows]).toEqual([item.width, item.height])
+  }
 })

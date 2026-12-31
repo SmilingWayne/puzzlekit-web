@@ -2,21 +2,44 @@
 
 [PuzzleKit Web](https://smilingwayne.github.io/puzzlekit-web/) is a pure frontend logic-puzzle tool for step-wise, explainable solving. It currently focuses on **Slitherlink** and **Masyu**.
 
-The goal is not only to produce a final answer. The app shows each deduction step: what changed, which rule changed it, and how the board can be replayed forward or backward.
+Watch a solution unfold one deduction at a time. Rewind to an earlier board,
+inspect the evidence behind a decision, then continue from the same history.
 
-## What It Does
+![Solver with a recorded deduction](docs/solver-redesign/screenshots/returned.png)
 
-- Runs entirely in the browser.
-- Imports Slitherlink and Masyu puzzles from puzz.link-compatible URLs and Penpa+ URLs.
-- Provides an explainable solver workspace with step replay, highlights, rule messages, strong-inference branch inspection, and live stats.
-- Provides an editor workspace for building Slitherlink and Masyu boards, importing URLs, and loading the result into the solver.
-- Provides a small Dataset page for curated examples and benchmark-oriented puzzle sets.
-- Exports supported puzzle states back to puzz.link-style URLs where available.
-- Opens canonical puzz.link payloads directly in Solver through shareable deep links.
+## Solver and Techniques
 
-Slitherlink has the more mature rule stack. Masyu is now a first-class puzzle family with editor, import/export, rendering, replay, completion analysis, and an actively evolving solver.
+- In **Solver** (`/`), choose **Open Puzzle** to paste a puzz.link, pzplus,
+  pzv, pzprxs or Penpa+ URL. Try either sample, or create a puzzle using
+  the external [Slitherlink](https://puzz.link/p?slither) and
+  [Masyu](https://puzz.link/p?mashu) editors.
+- **Play** follows existing history and generates new steps at the end.
+  **Solve** resumes from the latest generated step. Stop at any time.
+  Each Solve run has a 60-second limit. A stalled board has no further
+  deductions available under the current rules and budgets.
+- Select a history entry or drag the timeline to review a position.
+  Expand **Changed** to see individual decisions. **Inspect branches**
+  opens recorded trials. Use Escape or **Back to step** to return.
+- **Charts** shows inference coverage and cumulative computation time.
+  **More** includes Rule Usage through the selected step, the original URL,
+  URL exports for puzz.link, pzplus and pzprxs, and normalized JSON.
+- **Techniques** (`/docs`) offers selected articles and manual Before / After
+  examples. Returning to Solver restores the paused session. Reloading starts
+  a fresh session.
 
-![](https://cdn.jsdelivr.net/gh/SmilingWayne/picsrepo/20260604213830574.png)
+## Launcher
+
+With a userscript manager installed, open the
+[installation link](https://smilingwayne.github.io/puzzlekit-web/puzzlekit.user.js)
+after the release containing this script. Review and install it. For local
+testing, use the same path on the Vite server or import
+`public/puzzlekit.user.js` in the manager.
+
+On standard Slitherlink and Masyu puzzle URLs at puzz.link, pzplus.tck.mn
+and pzv.jp, select **Open in PuzzleKit** to open the original puzzle in a
+new tab. Only the puzzle payload travels with the link. The launcher
+leaves player progress on the original site. Its destination is the public
+Pages app, including when the script is installed locally.
 
 ## Getting Started
 
@@ -81,13 +104,6 @@ telemetry interface has not been implemented, so empty Strong data is not
 mistaken for a rule that never ran. Generated artifacts have no compatibility
 guarantee.
 
-## App Surfaces
-
-- **Solver** (`/`): import a puzzle, run one deduction at a time, jump through the replay timeline, inspect explanations and strong-inference branches, view stats, and export supported states.
-- **Editor** (`/editor`): create custom Slitherlink or Masyu grids, edit clues/pearls and marks, import supported URLs, then hand the puzzle to the solver.
-- **Dataset** (`/dataset`): browse curated public dataset manifests, preview puzzles, and load them into Solver or Editor.
-- **Docs** (`/docs`): browse puzzle-family rule documentation and open the explanation for any solver step.
-
 ## Solver Deep Links
 
 Solver accepts canonical puzz.link-compatible payloads through the `p` query parameter:
@@ -98,7 +114,7 @@ https://smilingwayne.github.io/puzzlekit-web/?p=mashu/14/8/...
 ```
 
 Deep links support the compact `slither/...` and `mashu/...` payload forms only. Full puzz.link,
-pzplus, pzv, and Penpa+ URLs remain supported through the existing manual URL import controls.
+pzplus, pzv, pzprxs, and Penpa+ URLs remain supported through the existing manual URL import controls.
 
 ## Architecture Snapshot
 
@@ -106,7 +122,7 @@ pzplus, pzv, and Penpa+ URLs remain supported through the existing manual URL im
 src/
   app/        page composition and routing
   domain/     IR, parsers, exporters, plugins, rule engine, benchmark logic
-  features/   board rendering, solver controls, editor, stats, explanations
+  features/   board rendering, solver controls, history, stats, explanations
   test/       test setup helpers
 dataset/
   public/     small committed dataset manifests
@@ -128,7 +144,7 @@ pnpm test:run
 pnpm build
 ```
 
-GitHub Pages deployment is triggered by pushing a `v*` tag. The Pages workflow builds `dist/`, adds an SPA fallback, and publishes the result.
+GitHub Pages deployment is triggered by pushing a `v*` tag. Vite copies the standalone userscript to `dist/puzzlekit.user.js`. The Pages workflow builds `dist/`, adds an SPA fallback, and publishes the result.
 
 ## Documentation
 

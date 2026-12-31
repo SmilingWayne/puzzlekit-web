@@ -10,7 +10,7 @@ export const RuleDocPage = ({ entry }: { entry: RuleDocEntry }) => {
   return (
     <article className="docs-article">
       <nav className="docs-breadcrumbs" aria-label="Documentation breadcrumbs">
-        <Link to="/docs">Docs</Link>
+        <Link to="/docs">Techniques</Link>
         <span>/</span>
         <Link to={`/docs/${entry.puzzleId}`}>
           {plugin?.displayName ?? entry.puzzleId}
@@ -19,13 +19,9 @@ export const RuleDocPage = ({ entry }: { entry: RuleDocEntry }) => {
         <span>{entry.title}</span>
       </nav>
       <header className="docs-article-header">
-        <span className={`docs-status docs-status-${entry.status}`}>
-          {entry.status}
-        </span>
         <p>{entry.category}</p>
         <h1>{entry.title}</h1>
         <p>{entry.summary}</p>
-        <code>{entry.ruleId}</code>
       </header>
       <div className="docs-prose">
         <Content />

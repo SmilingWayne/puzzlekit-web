@@ -1,25 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { applyRuleDiffs } from '../../domain/rules/engine'
-import type { InferenceBranch, InferenceDetails } from '../../domain/rules/types'
-import { CanvasBoard } from '../board/CanvasBoard'
+import type {
+  InferenceBranch,
+  InferenceDetails,
+} from '../../domain/rules/types'
 import type { DisplaySettings } from '../solver/solverStore'
-
-type Props = {
-  details: InferenceDetails
-  onClose: () => void
-}
-
-const inspectorDisplaySettings: DisplaySettings = {
-  showGridLabels: true,
-  showHighlights: true,
-  showCellColors: true,
-  showEdgeCrosses: true,
-  showSectorMarks: true,
-  showVertices: true,
-  showCoordinates: false,
-}
-
-const buildBranchPuzzle = (details: InferenceDetails, branch: InferenceBranch, pointer: number) => {
+import { playback } from '../solver/execution'
+import type { Transport } from '../solver/Player'
+import { changes } from './changes'
+export const buildBranchPuzzle = (
+  details: InferenceDetails,
+  branch: InferenceBranch,
+  pointer: number,
+) => {
   let puzzle = details.basePuzzle
   if (pointer >= 1) {
     puzzle = applyRuleDiffs(puzzle, branch.initialDiffs)
@@ -30,158 +23,138 @@ const buildBranchPuzzle = (details: InferenceDetails, branch: InferenceBranch, p
   return puzzle
 }
 
-export const BranchInspector = ({ details, onClose }: Props) => {
-  const [branchId, setBranchId] = useState(details.defaultBranchId)
-  const [pointer, setPointer] = useState(0)
-  const branch = details.branches.find((item) => item.id === branchId) ?? details.branches[0]
-  const maxPointer = branch.traceSteps.length + 1
+type View = {
+  details: InferenceDetails
+  id: string
+  p: number
+  playing: boolean
+  settings: DisplaySettings
+}
+export function useBranch(speed: number) {
+  const [view, set] = useState<View>()
+  const branch =
+    view?.details.branches.find((b) => b.id === view.id) ??
+    view?.details.branches[0]
+  const p = view?.p ?? 0
+  const max = (branch?.traceSteps.length ?? 0) + 1
   const puzzle = useMemo(
-    () => buildBranchPuzzle(details, branch, pointer),
-    [branch, details, pointer],
+    () =>
+      view && branch ? buildBranchPuzzle(view.details, branch, p) : undefined,
+    [branch, p, view],
   )
-  const activeTraceStep = pointer >= 2 ? branch.traceSteps[pointer - 2] : undefined
-  const showContradiction = pointer === maxPointer && branch.status === 'contradiction'
-  const isForcedConclusion = branch.role === 'forced-conclusion'
-
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose()
-      }
+    if (!view) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('[role=dialog]'))
+        set(undefined)
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
-  const selectBranch = (nextBranchId: string) => {
-    setBranchId(nextBranchId)
-    setPointer(0)
+    window.addEventListener('keydown', escape)
+    const timer = view.playing
+      ? setTimeout(
+          () => set({ ...view, p: p + 1, playing: p + 1 < max }),
+          playback.intervalMs / speed,
+        )
+      : undefined
+    return () => {
+      window.removeEventListener('keydown', escape)
+      clearTimeout(timer)
+    }
+  }, [view, p, max, speed])
+  const enter = (details: InferenceDetails, settings: DisplaySettings) =>
+    set({
+      details,
+      id: details.defaultBranchId,
+      p: 0,
+      playing: false,
+      settings,
+    })
+  if (!view || !branch || !puzzle) return { enter }
+  const forced = branch.role === 'forced-conclusion'
+  const rows = [
+    {
+      ruleId: '',
+      ruleName: forced ? 'Forced conclusion' : 'Assumption',
+      message: forced
+        ? 'The contradiction forces this alternative.'
+        : branch.label,
+      diffs: branch.initialDiffs,
+      affectedCells: [],
+      affectedEdges: [],
+      affectedSectors: [],
+    },
+    ...branch.traceSteps,
+  ]
+  const trial = branch.traceSteps[p - 2]
+  const seek = (target: number) =>
+    set({ ...view, p: Math.min(max, Math.max(0, target)), playing: false })
+  const transport: Transport = {
+    pointer: p,
+    max,
+    playing: view.playing,
+    locked: false,
+    finished: p === max,
+    seek,
+    next: () => seek(p + 1),
+    toggle: () =>
+      set({ ...view, p: p === max ? 0 : p, playing: !view.playing }),
+    back: () => set(undefined),
   }
-
-  const stageText =
-    pointer === 0
-      ? 'Base puzzle before the inference'
-      : pointer === 1
-        ? isForcedConclusion
-          ? 'Apply the conclusion forced by contradiction'
-          : 'Apply the branch assumption'
-        : activeTraceStep?.message ?? 'Branch result'
-
-  return (
-    <div className="branch-inspector-overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section
-        className="branch-inspector-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="branch-inspector-title"
+  const contradiction = p === max ? branch.contradiction : undefined
+  const board = {
+    puzzle,
+    displaySettings: view.settings,
+    onSetDisplayOption: (key: string, value: boolean) =>
+      set({ ...view, settings: { ...view.settings, [key]: value } }),
+    highlightedCells: trial?.affectedCells ?? [],
+    highlightedColorCells:
+      trial?.diffs.flatMap((d) => (d.kind === 'cell' ? [d.cellKey] : [])) ?? [],
+    highlightedEdges: trial?.affectedEdges ?? [],
+    highlightedLines: trial?.affectedLines ?? [],
+    highlightedColorTiles: trial?.affectedTiles ?? [],
+    trialDiffs: trial?.diffs,
+    inferenceDiffs: p ? branch.initialDiffs : [],
+    inferenceDiffRole: forced
+      ? ('conclusion' as const)
+      : ('assumption' as const),
+    contradictionFocus: contradiction,
+  }
+  const explanation = (
+    <>
+      <select
+        aria-label="Inference branch"
+        value={branch.id}
+        onChange={(e) =>
+          set({ ...view, id: e.target.value, p: 0, playing: false })
+        }
       >
-        <header className="branch-inspector-header">
-          <div>
-            <h2 id="branch-inspector-title">Branch Inspector</h2>
-            <p>
-              {details.conclusion === 'opposite-branch'
-                ? details.kind === 'masyu-strong'
-                  ? 'The trial assumption contradicts the puzzle, forcing the conclusion.'
-                  : 'One branch contradicts the puzzle, forcing the alternative.'
-                : 'Both branches imply the same consequence.'}
-            </p>
-          </div>
-          <button type="button" className="button-compact" onClick={onClose} aria-label="Close branch inspector">
-            Close
-          </button>
-        </header>
-
-        <div className="branch-inspector-tabs" role="tablist" aria-label="Inference branches">
-          {details.branches.map((item) => (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={item.id === branch.id}
-              data-active={item.id === branch.id}
-              key={item.id}
-              onClick={() => selectBranch(item.id)}
-            >
-              {item.label} <span>{item.status}</span>
-            </button>
-          ))}
+        {view.details.branches.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.label} · {b.status}
+          </option>
+        ))}
+      </select>
+      {contradiction && (
+        <div role="alert">
+          <strong>Contradiction</strong> · {contradiction.message}
         </div>
-
-        <div className="branch-inspector-layout">
-          <div className="branch-inspector-board">
-            <CanvasBoard
-              puzzle={puzzle}
-              pluginId={details.basePuzzle.puzzleType}
-              highlightedCells={activeTraceStep?.affectedCells ?? []}
-              highlightedColorCells={
-                activeTraceStep?.diffs.flatMap((diff) =>
-                  diff.kind === 'cell' ? [diff.cellKey] : [],
-                ) ?? []
-              }
-              highlightedColorTiles={activeTraceStep?.affectedTiles ?? []}
-              highlightedEdges={activeTraceStep?.affectedEdges ?? []}
-              highlightedLines={activeTraceStep?.affectedLines ?? []}
-              displaySettings={inspectorDisplaySettings}
-              onSetDisplayOption={() => {}}
-              variant="surface"
-              inferenceDiffs={pointer >= 1 ? branch.initialDiffs : []}
-              inferenceDiffRole={isForcedConclusion ? 'conclusion' : 'assumption'}
-              contradictionFocus={showContradiction ? branch.contradiction : undefined}
-              ariaLabel={`${details.basePuzzle.puzzleType === 'masyu' ? 'Masyu' : 'Slitherlink'} branch inspector canvas`}
-            />
-          </div>
-
-          <aside className="branch-inspector-details">
-            <div className="branch-inspector-status">
-              <span>Branch result</span>
-              <strong data-status={branch.status}>{branch.status}</strong>
-            </div>
-            {isForcedConclusion ? (
-              <p className="branch-inspector-forced">
-                This conclusion is forced because the trial assumption contradicts the puzzle.
-              </p>
-            ) : branch.contradiction ? (
-              <p className="branch-inspector-contradiction">{branch.contradiction.message}</p>
-            ) : (
-              <p className="branch-inspector-muted">No contradiction was found within the probe budget.</p>
-            )}
-            <section className="branch-inspector-stage" aria-label="Current branch replay step">
-              <strong>{pointer === 0 ? 'Base puzzle' : pointer === 1 ? 'Assumption' : activeTraceStep?.ruleName}</strong>
-              <p>{stageText}</p>
-            </section>
-            <div className="branch-inspector-legend" aria-label="Branch inspector legend">
-              <span>
-                <i data-kind={isForcedConclusion ? 'conclusion' : 'assumption'} />{' '}
-                {isForcedConclusion ? 'forced conclusion' : 'assumption'}
-              </span>
-              <span><i data-kind="step" /> current trial step</span>
-              <span><i data-kind="contradiction" /> contradiction focus</span>
-            </div>
-          </aside>
-        </div>
-
-        <footer className="branch-inspector-controls">
-          <div className="branch-inspector-navigation">
-            <button type="button" className="button-compact" disabled={pointer === 0} onClick={() => setPointer((value) => value - 1)}>
-              Previous
-            </button>
-            <label>
-              <span className="sr-only">Branch replay step</span>
-              <input
-                aria-label="Branch replay step"
-                type="range"
-                min={0}
-                max={maxPointer}
-                value={pointer}
-                onChange={(event) => setPointer(Number(event.target.value))}
-              />
-            </label>
-            <output>{pointer} / {maxPointer}</output>
-            <button type="button" className="button-compact" disabled={pointer === maxPointer} onClick={() => setPointer((value) => value + 1)}>
-              Next
-            </button>
-          </div>
-        </footer>
-      </section>
-    </div>
+      )}
+      {p === max && ['unresolved', 'exhausted'].includes(branch.status) && (
+        <p>No conclusion within the trial budget.</p>
+      )}
+      {p === 0 && (
+        <p>
+          {view.details.conclusion === 'shared-consequence'
+            ? 'Both branches imply the same consequence.'
+            : 'A contradiction rules out one branch and forces the alternative.'}
+        </p>
+      )}
+      {p > 1 && (
+        <small>
+          {forced ? 'Forced conclusion' : 'Assumption'} ·{' '}
+          {changes(branch.initialDiffs)}
+        </small>
+      )}
+    </>
   )
+  return { enter, active: { transport, board, rows, explanation } }
 }

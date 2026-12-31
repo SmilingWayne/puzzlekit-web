@@ -97,7 +97,12 @@ const applyDiffEntry = (
   } else {
     cell.fill = toFill
   }
-  writable.cells[diff.cellKey] = cell
+  // Cells are sparse. Undoing the first fill must restore an absent key.
+  if (mode === 'backward' && Object.keys(cell).length === 0) {
+    delete writable.cells[diff.cellKey]
+  } else {
+    writable.cells[diff.cellKey] = cell
+  }
 }
 
 const applyRuleDiffsInternal = (

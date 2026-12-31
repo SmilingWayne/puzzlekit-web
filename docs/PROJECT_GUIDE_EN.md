@@ -26,7 +26,7 @@ src/
     parsers/        # puzz.link-compatible and Penpa+ adapters
     plugins/        # plugin contracts and registry
     rules/          # rule contracts, rule engine, puzzle-specific rules
-  features/         # board rendering, solver controls, editor, stats, explanations
+  features/         # board rendering, solver controls, playback, stats, explanations
   test/             # test setup/runtime helpers
 dataset/
   public/           # committed curated manifests
@@ -43,12 +43,12 @@ Boundary rule:
 
 - UI renders and orchestrates.
 - Domain code owns parsing, IR, rules, replay semantics, completion analysis, and exports.
-- Solver and editor are separate product surfaces that exchange normalized `PuzzleIR`.
-- Puzzle-family behavior enters through `PuzzlePlugin`, puzzle-specific domain modules, or explicit renderer/editor branches.
+- The browser routes are Solver and Techniques. The CLI alone reads benchmark manifests.
+- Puzzle-family behavior enters through `PuzzlePlugin`, puzzle-specific domain modules, or explicit renderer branches.
 
 ## 3. Core Data Flow
 
-1. Parser or editor creates a normalized `PuzzleIR`.
+1. The parser creates a normalized `PuzzleIR`.
 2. Solver store loads the initial IR and resets replay state.
 3. The plugin supplies an ordered rule list.
 4. The rule engine returns one `RuleApplication` at a time.
@@ -63,6 +63,28 @@ puzzle, initial branch diffs, trial trace, contradiction focus, and formal
 conclusion. The shared Branch Inspector replays these details for Slitherlink
 and Masyu without changing solver behavior.
 
+### Session boundaries
+
+- `App.tsx` consumes a deep link once per browser history entry. PuzzleTools
+  keeps tentative input local until a parser succeeds.
+- `solverStore.ts` owns the initial IR, append-only steps, terminal report,
+  highlights and stats. `replay.ts` applies or reverses diffs and resumes
+  longer jumps from 50-step checkpoints. Keep the sparse cell map sparse
+  when reversing a first fill. Preserve dense Masyu tiles.
+- `execution.ts` serializes Next, Play and Solve. At the frontier a dedicated
+  module worker owns the evolving board for one run and sends back one
+  complete step per request. The main thread commits its diffs only while
+  the run and expected history still match. Cancellation terminates the worker.
+  A Web Solve deadline is independent of benchmark and rule budgets.
+- `BranchInspector.tsx` reconstructs stages from the pre-deduction board,
+  initial changes and recorded trials. The shared player reads this local
+  cursor while the main trace stays paused.
+- `ruleDocRegistry.tsx` separates internal rule coverage from public articles
+  and aliases. Missing lessons have no Learn action.
+- `public/puzzlekit.user.js` is standalone. Bump its own version when
+  publishing changes. Verify the served script, metadata and new-tab link
+  under the Pages base path.
+
 ## 4. Plugin Contract
 
 Puzzle families are registered in `src/domain/plugins/registry.ts`.
@@ -75,18 +97,18 @@ Each `PuzzlePlugin` may provide:
 - `help` for the puzzle rules popout.
 - `legend` for board legend examples.
 - `getStats(puzzle)` for compact board-title stats.
-- `liveStats` for puzzle-specific inference coverage series shown in the shared Live Stats panel.
+- `liveStats` for puzzle-specific inference coverage series shown in the optional Charts view.
 - `displayOptions` for puzzle-specific board toggles.
 
 Current families:
 
-- **Slitherlink**: parser, Penpa+ import, renderer, editor, rules, stats, completion analysis, puzz.link export, datasets, and benchmark flow are implemented.
-- **Masyu**: puzz.link-compatible import/export, Penpa+ import, renderer, editor, stats, help/legend, replay plumbing, completion analysis, deterministic rules, tile-color topology, and bounded strong inference are implemented. Solver strength is still evolving.
+- **Slitherlink**: parser, Penpa+ import, renderer, rules, stats, completion analysis, puzz.link export, datasets, and benchmark flow are implemented.
+- **Masyu**: puzz.link-compatible import/export, Penpa+ import, renderer, stats, help/legend, replay plumbing, completion analysis, deterministic rules, tile-color topology, and bounded strong inference are implemented. Solver strength is still evolving.
 - **Nonogram**: planned plugin stub only.
 
 ## 5. IR And Diff Conventions
 
-`PuzzleIR` is the shared state between parser, editor, solver, rules, board rendering, exporters, and datasets.
+`PuzzleIR` is the shared state between parser, solver, rules, board rendering, exporters, and datasets.
 
 Important state buckets:
 
@@ -108,13 +130,11 @@ Forward and reverse replay behavior must stay aligned. Timeline replay must not 
 
 Implemented:
 
-- Solver workspace for import, step solving, replay, explanations, live stats, terminal reports, and export.
-- Editor workspace for Slitherlink and Masyu custom boards, URL import, and load-to-solver flow.
-- Dataset page with filters, previews, and load-to-Solver/Editor actions.
+- Fixed-height Solver with history, branch evidence, on-demand charts, completion reasons and exports.
 - Plugin-powered rules help, board legend, board display toggles, and compact puzzle stats.
-- In-app rule documentation generated from the production rule registry, with stable rule deep links and read-only Canvas examples.
-- Slitherlink puzz.link-compatible parse/encode, Penpa+ import, deterministic rules, branch-based inference, completion analysis, editor tools, and public dataset example.
-- Masyu puzz.link-compatible parse/encode, Penpa+ import, renderer, editor, deterministic rules, completion analysis, tile-color propagation, candidate pruning, bridge reasoning, premature-loop prevention, and inspectable bounded strong inference.
+- Curated Techniques articles, with stable rule deep links and read-only Canvas examples.
+- Slitherlink puzz.link-compatible parse/encode, Penpa+ import, deterministic rules, branch-based inference, completion analysis, and public dataset example.
+- Masyu puzz.link-compatible parse/encode, Penpa+ import, renderer, deterministic rules, completion analysis, tile-color propagation, candidate pruning, bridge reasoning, premature-loop prevention, and inspectable bounded strong inference.
 - Public/private benchmark manifest workflow.
 - GitHub Pages release workflow for tagged builds.
 
@@ -122,7 +142,6 @@ Partial or planned:
 
 - The public dataset includes a categorized Masyu manifest.
 - Penpa+ support is import-oriented; export completeness is not a current guarantee.
-- Live Stats uses a shared timeline, step-duration chart, and rule-usage view. Each puzzle plugin declares the meaningful inference coverage series for its own IR primitives.
 - Difficulty modeling is draft-level.
 - Nonogram remains planned.
 
@@ -200,7 +219,7 @@ For targeted work:
 - Slitherlink rules: start at `src/domain/rules/slither/rules.ts`.
 - Masyu rules: start at `docs/MASYU_AGENT_BRIEF.md`, then inspect `src/domain/rules/masyu/rules.ts`.
 - Rule documentation: follow `docs/RULE_DOCUMENTATION_AGENT_WORKFLOW.md`.
-- Editor/UI work: inspect the relevant `src/features/*` component plus page tests.
+- Workspace UI work: inspect the relevant `src/features/*` component plus page tests.
 - Benchmark work: read `src/domain/benchmark/runner.ts` and `scripts/benchmark-solve.ts`.
 - Historical Masyu plans: check `docs/legacy/` only when old design context is useful.
 

@@ -1,3 +1,4 @@
+import { drawSector, sectorMasks } from './sectors'
 import { useEffect, useMemo, useRef } from 'react'
 import { puzzleRegistry } from '../../domain/plugins/registry'
 import type {
@@ -22,7 +23,9 @@ const edgeKey = (edge: PuzzleHelpExampleEdge['edge']): string => {
   return `${a[0]},${a[1]}-${b[0]},${b[1]}`
 }
 
-const getSectorArcAngles = (corner: PuzzleLegendSectorMarker['corner']): [number, number] => {
+const getSectorArcAngles = (
+  corner: PuzzleLegendSectorMarker['corner'],
+): [number, number] => {
   if (corner === 'nw') {
     return [0, Math.PI / 2]
   }
@@ -35,29 +38,26 @@ const getSectorArcAngles = (corner: PuzzleLegendSectorMarker['corner']): [number
   return [Math.PI, Math.PI * 1.5]
 }
 
-const getSectorStyle = (
-  kind: PuzzleLegendSectorMarker['kind'],
-): { color: string; dash: number[]; lineWidth: number; radiusScale: number } => {
-  if (kind === 'onlyOne') {
-    return { color: '#ef4444', dash: [], lineWidth: 2.4, radiusScale: 0.34 }
-  }
-  if (kind === 'notOne') {
-    return { color: '#3b82f6', dash: [], lineWidth: 2, radiusScale: 0.24 }
-  }
-  if (kind === 'notZero') {
-    return { color: '#22c55e', dash: [4, 3], lineWidth: 2, radiusScale: 0.19 }
-  }
-  return { color: '#f59e0b', dash: [4, 3], lineWidth: 2, radiusScale: 0.29 }
-}
-
-const BoardLegendCanvas = ({ example, label }: { example: PuzzleLegendExample; label: string }) => {
+const BoardLegendCanvas = ({
+  example,
+  label,
+}: {
+  example: PuzzleLegendExample
+  label: string
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const edgeMarks = useMemo(
-    () => new Map((example.edges ?? []).map((edge) => [edgeKey(edge.edge), edge.mark])),
+    () =>
+      new Map(
+        (example.edges ?? []).map((edge) => [edgeKey(edge.edge), edge.mark]),
+      ),
     [example.edges],
   )
   const lineMarks = useMemo(
-    () => new Map((example.lines ?? []).map((line) => [edgeKey(line.edge), line.mark])),
+    () =>
+      new Map(
+        (example.lines ?? []).map((line) => [edgeKey(line.edge), line.mark]),
+      ),
     [example.lines],
   )
 
@@ -72,13 +72,18 @@ const BoardLegendCanvas = ({ example, label }: { example: PuzzleLegendExample; l
     canvas.height = LEGEND_HEIGHT
     const boardWidth = LEGEND_WIDTH - LEGEND_PADDING * 2
     const boardHeight = LEGEND_HEIGHT - LEGEND_PADDING * 2
-    const cellSize = Math.min(boardWidth / example.cols, boardHeight / example.rows)
+    const cellSize = Math.min(
+      boardWidth / example.cols,
+      boardHeight / example.rows,
+    )
     const gridWidth = cellSize * example.cols
     const gridHeight = cellSize * example.rows
     const offsetX = (LEGEND_WIDTH - gridWidth) / 2
     const offsetY = (LEGEND_HEIGHT - gridHeight) / 2
     const isMasyuExample = Boolean(
-      example.lines?.length || example.pearls?.length || example.filledTiles?.length,
+      example.lines?.length ||
+      example.pearls?.length ||
+      example.filledTiles?.length,
     )
 
     ctx.clearRect(0, 0, LEGEND_WIDTH, LEGEND_HEIGHT)
@@ -87,13 +92,22 @@ const BoardLegendCanvas = ({ example, label }: { example: PuzzleLegendExample; l
 
     for (const cell of example.filledCells ?? []) {
       ctx.fillStyle =
-        cell.fill === 'green' ? 'rgba(34, 197, 94, 0.24)' : 'rgba(245, 158, 11, 0.24)'
-      ctx.fillRect(offsetX + cell.col * cellSize, offsetY + cell.row * cellSize, cellSize, cellSize)
+        cell.fill === 'green'
+          ? 'rgba(34, 197, 94, 0.24)'
+          : 'rgba(245, 158, 11, 0.24)'
+      ctx.fillRect(
+        offsetX + cell.col * cellSize,
+        offsetY + cell.row * cellSize,
+        cellSize,
+        cellSize,
+      )
     }
 
     for (const tile of example.filledTiles ?? []) {
       ctx.fillStyle =
-        tile.fill === 'green' ? 'rgba(34, 197, 94, 0.24)' : 'rgba(245, 158, 11, 0.24)'
+        tile.fill === 'green'
+          ? 'rgba(34, 197, 94, 0.24)'
+          : 'rgba(245, 158, 11, 0.24)'
       ctx.fillRect(
         offsetX + tile.col * cellSize - cellSize / 2,
         offsetY + tile.row * cellSize - cellSize / 2,
@@ -130,17 +144,24 @@ const BoardLegendCanvas = ({ example, label }: { example: PuzzleLegendExample; l
     for (const marker of example.sectors ?? []) {
       const baseX = offsetX + marker.col * cellSize
       const baseY = offsetY + marker.row * cellSize
-      const cornerX = marker.corner === 'ne' || marker.corner === 'se' ? baseX + cellSize : baseX
-      const cornerY = marker.corner === 'sw' || marker.corner === 'se' ? baseY + cellSize : baseY
+      const cornerX =
+        marker.corner === 'ne' || marker.corner === 'se'
+          ? baseX + cellSize
+          : baseX
+      const cornerY =
+        marker.corner === 'sw' || marker.corner === 'se'
+          ? baseY + cellSize
+          : baseY
       const [start, end] = getSectorArcAngles(marker.corner)
-      const style = getSectorStyle(marker.kind)
-
-      ctx.strokeStyle = style.color
-      ctx.lineWidth = style.lineWidth
-      ctx.setLineDash(style.dash)
-      ctx.beginPath()
-      ctx.arc(cornerX, cornerY, cellSize * style.radiusScale, start, end)
-      ctx.stroke()
+      drawSector(
+        ctx,
+        sectorMasks[marker.kind],
+        cornerX,
+        cornerY,
+        cellSize,
+        start,
+        end,
+      )
     }
     ctx.setLineDash([])
 
@@ -235,17 +256,35 @@ const BoardLegendCanvas = ({ example, label }: { example: PuzzleLegendExample; l
       for (let row = 0; row <= example.rows; row += 1) {
         for (let col = 0; col <= example.cols; col += 1) {
           ctx.beginPath()
-          ctx.arc(offsetX + col * cellSize, offsetY + row * cellSize, 1.7, 0, Math.PI * 2)
+          ctx.arc(
+            offsetX + col * cellSize,
+            offsetY + row * cellSize,
+            1.7,
+            0,
+            Math.PI * 2,
+          )
           ctx.fill()
         }
       }
     }
   }, [edgeMarks, example, lineMarks])
 
-  return <canvas ref={canvasRef} width={LEGEND_WIDTH} height={LEGEND_HEIGHT} aria-label={`${label} legend canvas`} />
+  return (
+    <canvas
+      ref={canvasRef}
+      width={LEGEND_WIDTH}
+      height={LEGEND_HEIGHT}
+      aria-label={`${label} legend canvas`}
+    />
+  )
 }
 
-export const BoardLegendButton = ({ pluginId, isOpen, onToggle, onClose }: Props) => {
+export const BoardLegendButton = ({
+  pluginId,
+  isOpen,
+  onToggle,
+  onClose,
+}: Props) => {
   const plugin = puzzleRegistry.get(pluginId)
   const legend = plugin?.legend
   const titleId = `${pluginId}-board-legend-title`
@@ -277,7 +316,7 @@ export const BoardLegendButton = ({ pluginId, isOpen, onToggle, onClose }: Props
         data-active={isOpen}
         onClick={onToggle}
       >
-        i
+        Legend
       </button>
       {isOpen ? (
         <section
@@ -297,6 +336,16 @@ export const BoardLegendButton = ({ pluginId, isOpen, onToggle, onClose }: Props
               ×
             </button>
           </header>
+          <p>
+            Lavender marks supporting clues. Violet outlines show changes,
+            orange dashes show assumptions and red marks a contradiction.
+          </p>
+          {pluginId === 'slitherlink' && (
+            <p>
+              Solid gray arcs mean exactly zero lines. Solid purple arcs mean
+              exactly two.
+            </p>
+          )}
           <div className="board-legend-list">
             {legend.items.map((item) => (
               <article key={item.label} className="board-legend-item">

@@ -1,3 +1,4 @@
+import { detectPuzzle } from '../detect'
 import { deflateSync, strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { cellKey } from '../../ir/keys'
@@ -109,6 +110,7 @@ describe('Masyu Penpa parser', () => {
   it('lets the Masyu plugin import Penpa input automatically', () => {
     const input = makeMinimalMasyuPenpaPayload()
     const fromPlugin = masyuPlugin.parse(input)
+    expect(detectPuzzle(input).map((m) => m.puzzle)).toEqual([fromPlugin])
     const fromPenpa = decodeMasyuFromPenpa(input)
 
     expect(fromPlugin.rows).toBe(fromPenpa.rows)

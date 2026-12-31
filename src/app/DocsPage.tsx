@@ -1,4 +1,10 @@
-import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router-dom'
 import { DocsIndex } from '../features/docs/DocsIndex'
 import { RuleDocPage } from '../features/docs/RuleDocPage'
 import { getRuleDocEntry } from '../features/docs/ruleDocRegistry'
@@ -7,7 +13,7 @@ import './workspace.css'
 
 const PuzzleDocsRoute = () => {
   const { puzzleId } = useParams()
-  return puzzleId ? (
+  return puzzleId === 'slitherlink' || puzzleId === 'masyu' ? (
     <DocsIndex puzzleId={puzzleId} />
   ) : (
     <Navigate replace to="/docs" />
@@ -18,20 +24,23 @@ const RuleDocsRoute = () => {
   const { puzzleId, ruleId } = useParams()
   const entry =
     puzzleId && ruleId ? getRuleDocEntry(puzzleId, ruleId) : undefined
-  return entry ? <RuleDocPage entry={entry} /> : <Navigate replace to="/docs" />
+  return entry ? (
+    <RuleDocPage key={entry.puzzleId + entry.ruleId} entry={entry} />
+  ) : (
+    <Navigate
+      replace
+      to={
+        puzzleId === 'masyu' || puzzleId === 'slitherlink'
+          ? '/docs/' + puzzleId
+          : '/docs'
+      }
+    />
+  )
 }
 
 export const DocsPage = () => (
-  <main className="workspace docs-workspace">
-    <section className="workspace-grid docs-header-grid">
-      <div className="left-column">
-        <WorkspaceHeader
-          title="PuzzleKit Docs"
-          description="Learn the puzzle rules and inspect every solver technique."
-          activePage="docs"
-        />
-      </div>
-    </section>
+  <main key={useLocation().pathname} className="workspace docs-workspace">
+    <WorkspaceHeader />
     <Routes>
       <Route index element={<DocsIndex />} />
       <Route path=":puzzleId" element={<PuzzleDocsRoute />} />

@@ -1,112 +1,84 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
-import { parsePuzzlinkDeepLink } from '../domain/deepLink/puzzlinkDeepLink'
+import { useBranch } from '../features/explanation/BranchInspector'
+import { useEffect, useState } from 'react'
 import { CanvasBoard } from '../features/board/CanvasBoard'
 import { ExplanationPanel } from '../features/explanation/ExplanationPanel'
-import { ControlPanel } from '../features/solver/ControlPanel'
+import { Player, type Transport } from '../features/solver/Player'
+import { PuzzleTools } from '../features/solver/PuzzleTools'
 import { useSolverStore } from '../features/solver/solverStore'
 import { StatsPanel } from '../features/stats/StatsPanel'
 import { WorkspaceHeader } from './WorkspaceHeader'
 import './workspace.css'
 
-export const WorkspacePage = () => {
-  const location = useLocation()
-  const didHandleDeepLink = useRef(false)
-  const {
-    pluginId,
-    currentPuzzle,
-    steps,
-    traceStatsCache,
-    pointer,
-    highlightedCells,
-    highlightedColorCells,
-    highlightedColorTiles,
-    highlightedEdges,
-    highlightedLines,
-    displaySettings,
-    setDisplayOption,
-    solveProgress,
-    goToStep,
-    isRunning,
-    loadPuzzle,
-    loadDefaultPuzzle,
-  } = useSolverStore()
-  const activeSteps = useMemo(() => steps.slice(0, pointer), [steps, pointer])
-
-  useEffect(() => {
-    if (didHandleDeepLink.current) {
-      return
-    }
-    didHandleDeepLink.current = true
-
-    const result = parsePuzzlinkDeepLink(location.search)
-    if (result.status === 'valid') {
-      loadPuzzle(result.puzzle, {
-        pluginId: result.pluginId,
-        sourceUrl: result.sourceUrl,
-      })
-    } else if (result.status === 'invalid') {
-      loadDefaultPuzzle(`${result.message} The default puzzle has been loaded instead.`)
-    }
-  }, [loadDefaultPuzzle, loadPuzzle, location.search])
-
+export function WorkspacePage() {
+  const session = useSolverStore((s) => s.session)
+  return <Workspace key={session} />
+}
+function Workspace() {
+  const s = useSolverStore()
+  const [charts, setCharts] = useState(false)
+  useEffect(() => () => useSolverStore.getState().stop(), [])
+  const step = s.steps[s.pointer - 1]
+  const { active, enter } = useBranch(s.speed)
+  const inspect = step?.inferenceDetails
+    ? () => {
+        s.stop()
+        enter(step.inferenceDetails!, s.displaySettings)
+      }
+    : undefined
+  const transport: Transport = active?.transport ?? {
+    pointer: s.pointer,
+    max: s.steps.length,
+    playing: s.mode === 'play',
+    locked: s.isRunning || s.mode === 'step',
+    finished: !!s.terminalReport && s.pointer === s.steps.length,
+    seek: s.goToStep,
+    next: s.nextStep,
+    toggle: s.mode === 'play' ? s.stop : s.play,
+  }
   return (
-    <main className="workspace">
-      <section className="workspace-grid">
-        <div className="left-column">
-          <WorkspaceHeader
-            title="PuzzleKit Web"
-            description="A Step-wise and Explainable Inference Solver for Logic Puzzles."
-            activePage="solver"
-          />
+    <main className="solver">
+      <WorkspaceHeader>
+        {active ? (
+          <strong className="branch-title">
+            Branch Inspector · Step {s.pointer}
+          </strong>
+        ) : (
+          <PuzzleTools charts={charts} toggle={() => setCharts(!charts)} />
+        )}
+      </WorkspaceHeader>
+      {s.importError && (
+        <div role="alert">
+          {s.importError}{' '}
+          <button
+            onClick={() => useSolverStore.setState({ importError: undefined })}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+      <div className="stage">
+        <div className="visual">
           <CanvasBoard
-            puzzle={currentPuzzle}
-            pluginId={pluginId}
-            highlightedCells={highlightedCells}
-            highlightedColorCells={highlightedColorCells}
-            highlightedColorTiles={highlightedColorTiles}
-            highlightedEdges={highlightedEdges}
-            highlightedLines={highlightedLines}
-            displaySettings={displaySettings}
-            onSetDisplayOption={setDisplayOption}
+            {...s}
+            puzzle={s.currentPuzzle}
+            onSetDisplayOption={s.setDisplayOption}
+            inferenceDiffs={step?.diffs}
+            inferenceDiffRole="conclusion"
+            branch={!!active}
+            {...active?.board}
           />
-          <StatsPanel
-            pluginId={pluginId}
-            traceStatsCache={traceStatsCache}
-            pointer={pointer}
-            isRunning={isRunning}
-            onGoToStep={goToStep}
-          />
+          {!active && charts && <StatsPanel {...s} />}
         </div>
-        <div className="right-column">
-          <ControlPanel />
-          <ExplanationPanel pluginId={pluginId} steps={activeSteps} />
-        </div>
-      </section>
-      {solveProgress ? (
-        <div className="solve-progress-overlay" role="dialog" aria-modal="true" aria-labelledby="solve-progress-title">
-          <div className="solve-progress-modal">
-            <h2 id="solve-progress-title">Solving to End</h2>
-            <p className="solve-progress-count">
-              Step {solveProgress.current} / {solveProgress.total}
-            </p>
-            <div
-              className="solve-progress-bar"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={solveProgress.total}
-              aria-valuenow={solveProgress.current}
-            >
-              <span
-                style={{
-                  width: `${Math.min(100, (solveProgress.current / solveProgress.total) * 100)}%`,
-                }}
-              />
-            </div>
-            <p className="solve-progress-message">Reasoning in progress...</p>
-          </div>
-        </div>
-      ) : null}
+        <ExplanationPanel
+          transport={transport}
+          rows={active?.rows ?? s.steps}
+          intro={active ? 'Base board' : 'Starting board'}
+          inspect={active ? undefined : inspect}
+        >
+          {active?.explanation}
+        </ExplanationPanel>
+      </div>
+      <Player {...transport} />
     </main>
   )
 }

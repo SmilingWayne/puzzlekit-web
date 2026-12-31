@@ -1,106 +1,113 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { RuleStep } from '../../domain/rules/types'
-import { getRuleDocPath } from '../docs/ruleDocRegistry'
-import { BranchInspector } from './BranchInspector'
+import type { TrialTraceStep, RuleStep } from '../../domain/rules/types'
+import { getRuleDocEntry, getRuleDocPath } from '../docs/ruleDocRegistry'
+import type { Transport } from '../solver/Player'
+import { useSolverStore } from '../solver/solverStore'
 
+import { changes, describeChange } from './changes'
 type Props = {
-  pluginId: string
-  steps: RuleStep[]
+  transport: Transport
+  rows: (TrialTraceStep | RuleStep)[]
+  intro: string
+  children?: ReactNode
+  inspect?: () => void
 }
-
-const buildStepMeta = (step: RuleStep): string => {
-  const edgeUpdates = step.diffs.filter((diff) => diff.kind === 'edge').length
-  const lineUpdates = step.diffs.filter((diff) => diff.kind === 'line' && diff.to === 'line').length
-  const lineCrosses = step.diffs.filter((diff) => diff.kind === 'line' && diff.to === 'blank').length
-  const sectorUpdates = step.affectedSectors.length
-  const parts = [
-    edgeUpdates > 0 ? `edge updates: ${edgeUpdates}` : null,
-    lineUpdates > 0 ? `line updates: ${lineUpdates}` : null,
-    lineCrosses > 0 ? `line crosses: ${lineCrosses}` : null,
-    sectorUpdates > 0 ? `sector updates: ${sectorUpdates}` : null,
-  ].filter((part): part is string => part !== null)
-  return parts.length > 0 ? parts.join(', ') : 'edge updates: 0'
-}
-
-export const ExplanationPanel = ({ pluginId, steps }: Props) => {
-  const [showAllSteps, setShowAllSteps] = useState(false)
-  const [inspectedStep, setInspectedStep] = useState<RuleStep | null>(null)
-  const visibleEntries = useMemo(
-    () =>
-      (showAllSteps ? steps : steps.slice(-30))
-        .map((step, index, arr) => ({
-          step,
-          sequence: steps.length - arr.length + index + 1,
-        }))
-        .reverse(),
-    [showAllSteps, steps],
-  )
-
+export function ExplanationPanel({
+  transport,
+  rows,
+  intro,
+  children,
+  inspect,
+}: Props) {
+  const { pointer: p, max, seek, locked, back } = transport
+  const { pluginId, terminalReport, result } = useSolverStore()
+  const step = rows[p - 1]
+  const article = step && getRuleDocEntry(pluginId, step.ruleId)
+  const selected = useRef<HTMLButtonElement>(null)
+  const current = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    selected.current?.scrollIntoView?.({ block: 'nearest' })
+    if (current.current) current.current.scrollTop = 0
+  }, [p, step, intro])
   return (
-    <section className="panel-card">
-      <header className="panel-header explanation-panel-header">
-        <h2>Reasoning Steps</h2>
-        <div className="explanation-header-tools">
-          <small>
-            showing {visibleEntries.length} / {steps.length}
-          </small>
-          <button
-            type="button"
-            className="button-compact"
-            data-active={showAllSteps}
-            aria-pressed={showAllSteps}
-            onClick={() => setShowAllSteps((current) => !current)}
-          >
-            Show all
-          </button>
+    <aside className="inspector">
+      <div className="current" ref={current}>
+        <div className="eyebrow">
+          {back ? 'Stage' : 'Step'} {p}
         </div>
-      </header>
-      <ol className="steps-list">
-        {visibleEntries.length === 0 ? (
-          <li className="step-item muted">No steps yet. Click "Next Step".</li>
-        ) : (
-          visibleEntries.map(({ step, sequence }, index) => (
-            <li
-              key={step.id}
-              className={`step-item ${index === 0 ? 'active' : ''}`}
-              data-active={index === 0}
-            >
-              <p className="step-title">
-                {sequence}.{' '}
-                <Link
-                  className="step-rule-link"
-                  to={getRuleDocPath(pluginId, step.ruleId)}
-                  title={`Read about ${step.ruleName}`}
-                >
-                  {step.ruleName}
-                </Link>
-              </p>
-              <p className="step-message">
-                {step.inferenceDetails ? (
-                  <>
-                    <button
-                      type="button"
-                      className="step-details-link"
-                      onClick={() => setInspectedStep(step)}
-                    >
-                      [View details]
-                    </button>{' '}
-                  </>
-                ) : null}
-                {step.message}
-              </p>
-              <p className="step-meta">{buildStepMeta(step)}</p>
-            </li>
-          ))
+        {children}
+        {!back && p === max && terminalReport && (
+          <div className="report">
+            <b>{terminalReport.status === 'solved' ? 'Solved' : 'Stalled'}</b> ·{' '}
+            {terminalReport.stats.decidedUnits} of{' '}
+            {terminalReport.stats.totalUnits}{' '}
+            {terminalReport.stats.unitLabel.toLowerCase()} decided
+            {terminalReport.reasons.map((reason) => (
+              <p key={reason}>{reason}</p>
+            ))}
+          </div>
         )}
-      </ol>
-      {inspectedStep?.inferenceDetails ? (
-        <BranchInspector
-          details={inspectedStep.inferenceDetails}
-          onClose={() => setInspectedStep(null)}
-        />
-      ) : null}
-    </section>
+        {!back && result.reason === 'Timeout' && (
+          <p role="alert">Solve timed out. Resume with Solve.</p>
+        )}
+        {!back && result.error && <p role="alert">{result.error}</p>}
+        <h2>{step?.ruleName ?? intro}</h2>
+        {inspect && (
+          <button className="inspect" disabled={locked} onClick={inspect}>
+            Inspect branches
+          </button>
+        )}
+        {step && (
+          <details key={p} className="changes">
+            <summary className="summary">
+              Changed · {changes(step.diffs)}
+            </summary>
+            {step.diffs.map((diff, i) => (
+              <div key={i}>{describeChange(diff)}</div>
+            ))}
+          </details>
+        )}
+        <p>
+          {step?.message ??
+            (back
+              ? 'The board before the main deduction.'
+              : 'Press Play to follow each deduction, or use Next to take one step at a time.')}
+        </p>
+
+        {article?.status === 'documented' && (
+          <Link className="learn" to={getRuleDocPath(pluginId, article.ruleId)}>
+            Learn this technique →
+          </Link>
+        )}
+      </div>
+      <h3>
+        History <small>{max}</small>
+      </h3>
+      <div className="history">
+        {[intro, ...rows.map((row) => row.ruleName)].map((title, i) => {
+          const row = rows[i - 1]
+          const branch =
+            row && 'inferenceDetails' in row && row.inferenceDetails
+          return (
+            <button
+              key={i}
+              ref={i === p ? selected : undefined}
+              disabled={locked}
+              aria-current={i === p ? 'step' : undefined}
+              onClick={() => seek(i)}
+            >
+              <span>{i}</span>
+              {title}
+              {branch && (
+                <b aria-label="Branches" title="Branches">
+                  ⑂
+                </b>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </aside>
   )
 }

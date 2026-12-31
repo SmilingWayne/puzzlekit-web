@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { drawSector } from './sectors'
+import { PuzzleInfoButton } from '../puzzleInfo/PuzzleInfoButton'
+import { BoardLegendButton } from './BoardLegendButton'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCornerEdgeKeys,
   parseCellKey,
@@ -8,12 +11,7 @@ import {
   parseTileKey,
   parseVertexKey,
 } from '../../domain/ir/keys'
-import {
-  SECTOR_MASK_ALL,
-  SECTOR_MASK_ONLY_1,
-  sectorMaskAllows,
-  type SectorCorner,
-} from '../../domain/ir/types'
+import { SECTOR_MASK_ALL, type SectorCorner } from '../../domain/ir/types'
 import type { PuzzleIR } from '../../domain/ir/types'
 import type { InferenceFocus, RuleDiff } from '../../domain/rules/types'
 import { PuzzleStatsInfoButton } from '../puzzleStats/PuzzleStatsInfoButton'
@@ -31,22 +29,20 @@ type Props = {
   displaySettings: DisplaySettings
   onSetDisplayOption: (optionId: string, enabled: boolean) => void
   variant?: 'panel' | 'surface'
+  trialDiffs?: RuleDiff[]
   inferenceDiffs?: RuleDiff[]
   inferenceDiffRole?: 'assumption' | 'conclusion'
   contradictionFocus?: InferenceFocus
+  branch?: boolean
   ariaLabel?: string
 }
 
 const CELL_SIZE = 52
-const PADDING = 48
-const MIN_ZOOM = 20
-const MAX_ZOOM = 200
-const ZOOM_STEP = 5
-
-const midpoint = (a: [number, number], b: [number, number]): [number, number] => [
-  (a[0] + b[0]) / 2,
-  (a[1] + b[1]) / 2,
-]
+const PADDING = 36
+const midpoint = (
+  a: [number, number],
+  b: [number, number],
+): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
 
 const getSectorArcAngles = (corner: SectorCorner): [number, number] => {
   if (corner === 'nw') {
@@ -93,7 +89,10 @@ const drawDecisionMark = (
   }
 }
 
-const getColorFillStyle = (fill: string | undefined, alpha: number): string | null => {
+const getColorFillStyle = (
+  fill: string | undefined,
+  alpha: number,
+): string | null => {
   if (fill === 'green') {
     return `rgba(34, 197, 94, ${alpha})`
   }
@@ -114,27 +113,74 @@ export const CanvasBoard = ({
   displaySettings,
   onSetDisplayOption,
   variant = 'panel',
+  trialDiffs,
   inferenceDiffs = [],
   inferenceDiffRole = 'assumption',
   contradictionFocus,
+  branch = false,
   ariaLabel,
 }: Props) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [zoomPercent, setZoomPercent] = useState(100)
+  const shell = useRef<HTMLDivElement>(null)
+  const [panel, setPanel] = useState('')
+  const [fit, setFit] = useState(100)
+  const [mainZoom, setMainZoom] = useState<number>()
+  const [trialZoom, setTrialZoom] = useState<number>()
+  const manual = branch ? trialZoom : mainZoom
+  const setManual = branch ? setTrialZoom : setMainZoom
+  const pan = useRef([0, 0])
+  useLayoutEffect(() => {
+    if (!branch && shell.current) {
+      shell.current.scrollLeft = pan.current[0]
+      shell.current.scrollTop = pan.current[1]
+    }
+  }, [branch])
+  const zoomPercent = manual ?? fit
 
-  const width = useMemo(() => puzzle.cols * CELL_SIZE + PADDING * 2, [puzzle.cols])
-  const height = useMemo(() => puzzle.rows * CELL_SIZE + PADDING * 2, [puzzle.rows])
+  const width = useMemo(
+    () => puzzle.cols * CELL_SIZE + PADDING * 2,
+    [puzzle.cols],
+  )
+  const height = useMemo(
+    () => puzzle.rows * CELL_SIZE + PADDING * 2,
+    [puzzle.rows],
+  )
+  useEffect(() => {
+    const el = shell.current
+    if (!el || variant === 'surface' || typeof ResizeObserver === 'undefined')
+      return
+    const observer = new ResizeObserver(([{ contentRect: r }]) =>
+      setFit(
+        Math.max(
+          1,
+          Math.min(
+            150,
+            Math.floor(100 * Math.min(r.width / width, r.height / height)),
+          ),
+        ),
+      ),
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [width, height, variant])
   const zoom = zoomPercent / 100
   const displayWidth = Math.round(width * zoom)
   const displayHeight = Math.round(height * zoom)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) {
       return
     }
-    canvas.width = displayWidth
-    canvas.height = displayHeight
+    // Limit the backing buffer for large, highly zoomed boards.
+    const ratio = Math.min(
+      2,
+      window.devicePixelRatio || 1,
+      Math.sqrt(16000000 / (displayWidth * displayHeight)),
+      8192 / Math.max(displayWidth, displayHeight),
+    )
+    canvas.width = displayWidth * ratio
+    canvas.height = displayHeight * ratio
     const ctx = canvas.getContext('2d')
     if (!ctx) {
       return
@@ -142,7 +188,7 @@ export const CanvasBoard = ({
 
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.save()
-    ctx.scale(zoom, zoom)
+    ctx.scale(zoom * ratio, zoom * ratio)
 
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
@@ -164,12 +210,22 @@ export const CanvasBoard = ({
       ctx.textAlign = 'right'
       ctx.textBaseline = 'middle'
       for (let r = 0; r < puzzle.rows; r += 1) {
-        ctx.fillText(`R${r + 1}`, PADDING - 12, PADDING + r * CELL_SIZE + CELL_SIZE / 2)
+        ctx.fillText(
+          `R${r + 1}`,
+          PADDING - 10,
+
+          PADDING + r * CELL_SIZE + CELL_SIZE / 2,
+          PADDING - 11,
+        )
       }
       ctx.textAlign = 'center'
       ctx.textBaseline = 'alphabetic'
       for (let c = 0; c < puzzle.cols; c += 1) {
-        ctx.fillText(`C${c + 1}`, PADDING + c * CELL_SIZE + CELL_SIZE / 2, PADDING - 14)
+        ctx.fillText(
+          `C${c + 1}`,
+          PADDING + c * CELL_SIZE + CELL_SIZE / 2,
+          PADDING - 14,
+        )
       }
     }
 
@@ -182,7 +238,12 @@ export const CanvasBoard = ({
         }
         const [r, c] = parseCellKey(key)
         ctx.fillStyle = fillStyle
-        ctx.fillRect(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+        ctx.fillRect(
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          CELL_SIZE,
+          CELL_SIZE,
+        )
       }
     } else if (isMasyu && showTiles) {
       const tileSize = CELL_SIZE
@@ -206,7 +267,12 @@ export const CanvasBoard = ({
       for (const cell of highlightedCells) {
         const [r, c] = parseCellKey(cell)
         ctx.fillStyle = 'rgba(99, 102, 241, 0.25)'
-        ctx.fillRect(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+        ctx.fillRect(
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          CELL_SIZE,
+          CELL_SIZE,
+        )
       }
     }
 
@@ -214,15 +280,22 @@ export const CanvasBoard = ({
       for (const cell of highlightedColorCells) {
         const fill = puzzle.cells[cell]?.fill
         const [r, c] = parseCellKey(cell)
-        ctx.fillStyle = getColorFillStyle(fill, 0.44) ?? 'rgba(99, 102, 241, 0.2)'
-        ctx.fillRect(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+        ctx.fillStyle =
+          getColorFillStyle(fill, 0.44) ?? 'rgba(99, 102, 241, 0.2)'
+        ctx.fillRect(
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          CELL_SIZE,
+          CELL_SIZE,
+        )
       }
     } else if (isMasyu && showHighlights && showTiles) {
       const tileSize = CELL_SIZE
       for (const tile of highlightedColorTiles) {
         const fill = puzzle.tiles[tile]?.fill
         const [r, c] = parseTileKey(tile)
-        ctx.fillStyle = getColorFillStyle(fill, 0.44) ?? 'rgba(99, 102, 241, 0.2)'
+        ctx.fillStyle =
+          getColorFillStyle(fill, 0.44) ?? 'rgba(99, 102, 241, 0.2)'
         ctx.fillRect(
           PADDING + c * CELL_SIZE - tileSize / 2,
           PADDING + r * CELL_SIZE - tileSize / 2,
@@ -254,7 +327,12 @@ export const CanvasBoard = ({
     if (isMasyu) {
       ctx.strokeStyle = '#111827'
       ctx.lineWidth = 3
-      ctx.strokeRect(PADDING, PADDING, puzzle.cols * CELL_SIZE, puzzle.rows * CELL_SIZE)
+      ctx.strokeRect(
+        PADDING,
+        PADDING,
+        puzzle.cols * CELL_SIZE,
+        puzzle.rows * CELL_SIZE,
+      )
     }
 
     for (const [key, cell] of Object.entries(puzzle.cells)) {
@@ -286,12 +364,6 @@ export const CanvasBoard = ({
     }
 
     if (!isMasyu && showSectorMarks) {
-      const sectorRadii = {
-        notZero: CELL_SIZE * 0.19,
-        notOne: CELL_SIZE * 0.24,
-        notTwo: CELL_SIZE * 0.29,
-        single: CELL_SIZE * 0.34,
-      }
       for (const [key, sector] of Object.entries(puzzle.sectors)) {
         const mask = sector.constraintsMask ?? SECTOR_MASK_ALL
         if (mask === SECTOR_MASK_ALL) {
@@ -307,38 +379,14 @@ export const CanvasBoard = ({
         }
         const baseX = PADDING + c * CELL_SIZE
         const baseY = PADDING + r * CELL_SIZE
-        const cornerX = corner === 'ne' || corner === 'se' ? baseX + CELL_SIZE : baseX
-        const cornerY = corner === 'sw' || corner === 'se' ? baseY + CELL_SIZE : baseY
+        const cornerX =
+          corner === 'ne' || corner === 'se' ? baseX + CELL_SIZE : baseX
+        const cornerY =
+          corner === 'sw' || corner === 'se' ? baseY + CELL_SIZE : baseY
         const [start, end] = getSectorArcAngles(corner)
 
         ctx.save()
-        const drawArc = (
-          radius: number,
-          strokeStyle: string,
-          lineWidth: number,
-          lineDash: number[] = [],
-        ): void => {
-          ctx.strokeStyle = strokeStyle
-          ctx.lineWidth = lineWidth
-          ctx.setLineDash(lineDash)
-          ctx.beginPath()
-          ctx.arc(cornerX, cornerY, radius, start, end)
-          ctx.stroke()
-        }
-
-        if (!sectorMaskAllows(mask, 0)) {
-          drawArc(sectorRadii.notZero, '#22c55e', 1.8, [4, 3])
-        }
-        if (!sectorMaskAllows(mask, 1)) {
-          drawArc(sectorRadii.notOne, '#3b82f6', 1.8)
-        }
-        if (!sectorMaskAllows(mask, 2)) {
-          drawArc(sectorRadii.notTwo, '#f59e0b', 1.8, [4, 3])
-        }
-
-        if (mask === SECTOR_MASK_ONLY_1) {
-          drawArc(sectorRadii.single, '#ef4444', 2.4)
-        }
+        drawSector(ctx, mask, cornerX, cornerY, CELL_SIZE, start, end)
         ctx.restore()
       }
     }
@@ -410,18 +458,55 @@ export const CanvasBoard = ({
       }
     }
 
-    if (inferenceDiffs.length > 0) {
+    const overlays = [
+      { diffs: inferenceDiffs, role: inferenceDiffRole },
+      { diffs: trialDiffs, role: 'conclusion' },
+    ]
+    for (const { diffs, role } of overlays) {
+      if (!showHighlights || !diffs?.length) continue
       ctx.save()
-      ctx.strokeStyle =
-        inferenceDiffRole === 'conclusion' ? '#7c3aed' : '#f97316'
+      ctx.strokeStyle = role === 'conclusion' ? '#7c3aed' : '#f97316'
       ctx.fillStyle =
-        inferenceDiffRole === 'conclusion'
+        role === 'conclusion'
           ? 'rgba(124, 58, 237, 0.16)'
           : 'rgba(249, 115, 22, 0.16)'
-      ctx.lineWidth = 4
-      ctx.setLineDash([8, 5])
-      for (const diff of inferenceDiffs) {
-        if (diff.kind === 'edge') {
+      ctx.lineWidth = 3
+      ctx.setLineDash(role === 'conclusion' ? [3, 5] : [8, 5])
+      for (const diff of diffs) {
+        if (
+          (diff.kind === 'line' || diff.kind === 'edge') &&
+          diff.to === 'blank'
+        ) {
+          const [a, b] =
+            diff.kind === 'line'
+              ? parseLineKey(diff.lineKey)
+              : parseEdgeKey(diff.edgeKey)
+          const [r, c] = midpoint(a, b)
+          const offset = PADDING + (diff.kind === 'line' ? CELL_SIZE / 2 : 0)
+          ctx.beginPath()
+          ctx.arc(
+            offset + c * CELL_SIZE,
+            offset + r * CELL_SIZE,
+            10,
+            0,
+            Math.PI * 2,
+          )
+          ctx.stroke()
+        } else if (diff.kind === 'vertex' || diff.kind === 'sector') {
+          const [r, c, corner] =
+            diff.kind === 'vertex'
+              ? parseVertexKey(diff.vertexKey)
+              : parseSectorKey(diff.sectorKey)
+          const x = PADDING + (c + (corner?.endsWith('e') ? 1 : 0)) * CELL_SIZE
+          const y =
+            PADDING + (r + (corner?.startsWith('s') ? 1 : 0)) * CELL_SIZE
+          const [start, end] = corner
+            ? getSectorArcAngles(corner)
+            : [0, 2 * Math.PI]
+          ctx.beginPath()
+          ctx.arc(x, y, corner ? 20 : 8, start, end)
+          ctx.stroke()
+        } else if (diff.kind === 'edge') {
           const [v1, v2] = parseEdgeKey(diff.edgeKey)
           ctx.beginPath()
           ctx.moveTo(PADDING + v1[1] * CELL_SIZE, PADDING + v1[0] * CELL_SIZE)
@@ -441,12 +526,28 @@ export const CanvasBoard = ({
           ctx.stroke()
         } else if (diff.kind === 'cell') {
           const [r, c] = parseCellKey(diff.cellKey)
-          ctx.fillRect(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, CELL_SIZE, CELL_SIZE)
-          ctx.strokeRect(PADDING + c * CELL_SIZE + 3, PADDING + r * CELL_SIZE + 3, CELL_SIZE - 6, CELL_SIZE - 6)
+          ctx.fillRect(
+            PADDING + c * CELL_SIZE,
+            PADDING + r * CELL_SIZE,
+            CELL_SIZE,
+            CELL_SIZE,
+          )
+          ctx.strokeRect(
+            PADDING + c * CELL_SIZE + 3,
+            PADDING + r * CELL_SIZE + 3,
+            CELL_SIZE - 6,
+            CELL_SIZE - 6,
+          )
         } else if (diff.kind === 'tile') {
           const [r, c] = parseTileKey(diff.tileKey)
           ctx.beginPath()
-          ctx.arc(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, 10, 0, Math.PI * 2)
+          ctx.arc(
+            PADDING + c * CELL_SIZE,
+            PADDING + r * CELL_SIZE,
+            10,
+            0,
+            Math.PI * 2,
+          )
           ctx.fill()
           ctx.stroke()
         }
@@ -462,8 +563,18 @@ export const CanvasBoard = ({
       ctx.setLineDash([])
       for (const key of contradictionFocus.cells ?? []) {
         const [r, c] = parseCellKey(key)
-        ctx.fillRect(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, CELL_SIZE, CELL_SIZE)
-        ctx.strokeRect(PADDING + c * CELL_SIZE + 2, PADDING + r * CELL_SIZE + 2, CELL_SIZE - 4, CELL_SIZE - 4)
+        ctx.fillRect(
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          CELL_SIZE,
+          CELL_SIZE,
+        )
+        ctx.strokeRect(
+          PADDING + c * CELL_SIZE + 2,
+          PADDING + r * CELL_SIZE + 2,
+          CELL_SIZE - 4,
+          CELL_SIZE - 4,
+        )
       }
       for (const key of contradictionFocus.edges ?? []) {
         const [v1, v2] = parseEdgeKey(key)
@@ -488,21 +599,37 @@ export const CanvasBoard = ({
       for (const key of contradictionFocus.tiles ?? []) {
         const [r, c] = parseTileKey(key)
         ctx.beginPath()
-        ctx.arc(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, 12, 0, Math.PI * 2)
+        ctx.arc(
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          12,
+          0,
+          Math.PI * 2,
+        )
         ctx.fill()
         ctx.stroke()
       }
       for (const key of contradictionFocus.vertices ?? []) {
         const [r, c] = parseVertexKey(key)
         ctx.beginPath()
-        ctx.arc(PADDING + c * CELL_SIZE, PADDING + r * CELL_SIZE, 9, 0, Math.PI * 2)
+        ctx.arc(
+          PADDING + c * CELL_SIZE,
+          PADDING + r * CELL_SIZE,
+          9,
+          0,
+          Math.PI * 2,
+        )
         ctx.fill()
         ctx.stroke()
       }
       for (const key of contradictionFocus.sectors ?? []) {
         const [r, c, corner] = parseSectorKey(key)
-        const x = PADDING + (c + (corner === 'ne' || corner === 'se' ? 1 : 0)) * CELL_SIZE
-        const y = PADDING + (r + (corner === 'sw' || corner === 'se' ? 1 : 0)) * CELL_SIZE
+        const x =
+          PADDING +
+          (c + (corner === 'ne' || corner === 'se' ? 1 : 0)) * CELL_SIZE
+        const y =
+          PADDING +
+          (r + (corner === 'sw' || corner === 'se' ? 1 : 0)) * CELL_SIZE
         ctx.beginPath()
         ctx.arc(x, y, 13, 0, Math.PI * 2)
         ctx.fill()
@@ -523,6 +650,7 @@ export const CanvasBoard = ({
     highlightedLines,
     displaySettings,
     puzzle,
+    trialDiffs,
     inferenceDiffs,
     inferenceDiffRole,
     contradictionFocus,
@@ -530,92 +658,90 @@ export const CanvasBoard = ({
     zoom,
   ])
 
-  const status = useMemo(() => {
-    let lineCount = 0
-    let blankCount = 0
-    let unknownCount = 0
-    const decisions = puzzle.puzzleType === 'masyu' ? Object.values(puzzle.lines ?? {}) : Object.values(puzzle.edges)
-    decisions.forEach((decision) => {
-      if (decision.mark === 'line') lineCount += 1
-      else if (decision.mark === 'blank') blankCount += 1
-      else unknownCount += 1
-    })
-    return { lineCount, blankCount, unknownCount }
-  }, [puzzle.edges, puzzle.lines, puzzle.puzzleType])
-
-  const canvasSurface = (
-    <div className="board-scroll-shell" aria-label={variant === 'surface' ? 'Branch inspector board scroll area' : 'Solver board scroll area'}>
+  const surface = (
+    <div
+      className="board-scroll-shell"
+      ref={shell}
+      aria-label="Board scroll area"
+      onScroll={(e) => {
+        if (!branch)
+          pan.current = [e.currentTarget.scrollLeft, e.currentTarget.scrollTop]
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse')
+          e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (
+          e.currentTarget.hasPointerCapture?.(e.pointerId) &&
+          e.pointerType === 'mouse'
+        )
+          e.currentTarget.scrollBy(-e.movementX, -e.movementY)
+      }}
+    >
       <canvas
         ref={canvasRef}
-        className="board-canvas scroll-board-canvas"
-        aria-label={ariaLabel ?? `${puzzle.puzzleType === 'masyu' ? 'Masyu' : 'Slitherlink'} solver canvas`}
-        style={{ width: `${displayWidth}px`, height: `${displayHeight}px` }}
+        className="board-canvas"
+        aria-label={
+          ariaLabel ??
+          (pluginId === 'masyu'
+            ? 'Masyu solver canvas'
+            : 'Slitherlink solver canvas')
+        }
+        style={{ width: displayWidth, height: displayHeight }}
       />
     </div>
   )
-
-  if (variant === 'surface') {
-    return (
-      <div className="surface-board">
-        <div className="surface-board-tools">
-          <label className="board-zoom-control">
-            <span>Board zoom</span>
-            <input
-              aria-label="Branch inspector board zoom"
-              type="range"
-              min={MIN_ZOOM}
-              max={MAX_ZOOM}
-              step={ZOOM_STEP}
-              value={zoomPercent}
-              onChange={(event) => setZoomPercent(Number(event.target.value))}
-            />
-            <output>{zoomPercent}%</output>
-          </label>
-        </div>
-        {canvasSurface}
-      </div>
-    )
-  }
-
+  if (variant === 'surface')
+    return <div className="surface-board">{surface}</div>
   return (
     <section className="board-card">
-      <header className="panel-header board-panel-header">
-        <h2>
-          Puzzle Board{' '}
-          <span className="board-dimensions">
-            {puzzle.rows} × {puzzle.cols}
-          </span>
-          <PuzzleStatsInfoButton pluginId={pluginId} puzzle={puzzle} />
-          <BoardDisplayButton
-            pluginId={pluginId}
-            displaySettings={displaySettings}
-            onSetDisplayOption={onSetDisplayOption}
-          />
-        </h2>
-        <div className="board-header-tools">
-          <small>
-            line {status.lineCount} / blank {status.blankCount} / unknown {status.unknownCount}
-          </small>
-          <label className="board-zoom-control">
-            <span>Board zoom</span>
-            <input
-              aria-label="Board zoom"
-              type="range"
-              min={MIN_ZOOM}
-              max={MAX_ZOOM}
-              step={ZOOM_STEP}
-              value={zoomPercent}
-              onChange={(event) => setZoomPercent(Number(event.target.value))}
-            />
-            <output>{zoomPercent}%</output>
-          </label>
+      <header className="board-tools">
+        <strong>{pluginId === 'masyu' ? 'Masyu' : 'Slitherlink'}</strong>
+        <small>
+          {puzzle.cols} × {puzzle.rows}
+        </small>
+        <PuzzleStatsInfoButton pluginId={pluginId} puzzle={puzzle} />
+        <PuzzleInfoButton
+          pluginId={pluginId}
+          isOpen={panel === 'rules'}
+          onToggle={() => setPanel(panel === 'rules' ? '' : 'rules')}
+          onClose={() => setPanel('')}
+        />
+        <BoardLegendButton
+          pluginId={pluginId}
+          isOpen={panel === 'legend'}
+          onToggle={() => setPanel(panel === 'legend' ? '' : 'legend')}
+          onClose={() => setPanel('')}
+        />
+        <BoardDisplayButton
+          isOpen={panel === 'display'}
+          onToggle={() => setPanel(panel === 'display' ? '' : 'display')}
+          onClose={() => setPanel('')}
+          pluginId={pluginId}
+          displaySettings={displaySettings}
+          onSetDisplayOption={onSetDisplayOption}
+        />
+        <div className="zoom">
+          <button onClick={() => setManual(undefined)}>Fit</button>
+          <button
+            aria-label="Zoom out"
+            disabled={zoomPercent <= 5}
+            onClick={() => setManual(Math.max(5, zoomPercent - 10))}
+          >
+            −
+          </button>
+          <output>{zoomPercent}%</output>
+          <button
+            aria-label="Zoom in"
+            disabled={zoomPercent >= 250}
+            onClick={() => setManual(Math.min(250, zoomPercent + 10))}
+          >
+            +
+          </button>
         </div>
       </header>
-      {canvasSurface}
-      <p className="board-hint">
-        Use the slider to zoom. Scroll to move around large grids. Highlight syncs with reasoning
-        steps.
-      </p>
+      {surface}
     </section>
   )
 }
