@@ -1,33 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { cellKey, lineKey } from '../../ir/keys'
+import { lineKey } from '../../ir/keys'
 import { createMasyuPuzzle } from '../../ir/masyu'
-import type { LineMark, PuzzleIR } from '../../ir/types'
+import { addPearl, markLine, markRectLoop } from './tests/testUtils'
 import { analyzeMasyuCompletion } from './completion'
-
-const markLine = (puzzle: PuzzleIR, key: string, mark: LineMark): void => {
-  puzzle.lines[key] = { ...puzzle.lines[key], mark }
-}
-
-const addPearl = (puzzle: PuzzleIR, row: number, col: number, color: 'white' | 'black'): void => {
-  puzzle.cells[cellKey(row, col)] = { clue: { kind: 'pearl', color } }
-}
-
-const markRectLoop = (
-  puzzle: PuzzleIR,
-  top: number,
-  left: number,
-  bottom: number,
-  right: number,
-): void => {
-  for (let col = left; col < right; col += 1) {
-    markLine(puzzle, lineKey([top, col], [top, col + 1]), 'line')
-    markLine(puzzle, lineKey([bottom, col], [bottom, col + 1]), 'line')
-  }
-  for (let row = top; row < bottom; row += 1) {
-    markLine(puzzle, lineKey([row, left], [row + 1, left]), 'line')
-    markLine(puzzle, lineKey([row, right], [row + 1, right]), 'line')
-  }
-}
 
 describe('Masyu completion analysis', () => {
   it('returns solved for one valid loop with satisfied pearls', () => {

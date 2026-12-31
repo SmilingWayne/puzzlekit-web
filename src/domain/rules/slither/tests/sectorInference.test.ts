@@ -10,16 +10,10 @@ import {
   SECTOR_MASK_ONLY_1,
   SECTOR_MASK_ONLY_2,
 } from '../../../ir/types'
-import { slitherRules } from '../rules'
-import { setClue } from './testUtils'
+import { getSlitherRule, setClue } from './testUtils'
 
 describe('slither apply sectors rule', () => {
-  const applySectorsRule = slitherRules.find(
-    (rule) => rule.id === 'sector-inference',
-  )
-  if (!applySectorsRule) {
-    throw new Error('Expected sector-inference rule')
-  }
+  const applySectorsRule = getSlitherRule('sector-inference')
 
   it('applies notZero sectors for clue 3 corners', () => {
     const puzzle = createSlitherPuzzle(2, 2)
@@ -117,7 +111,6 @@ describe('slither apply sectors rule', () => {
 
     const result = applySectorsRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual(
       expect.arrayContaining([
         {
@@ -167,7 +160,6 @@ describe('slither apply sectors rule', () => {
 
     const result = applySectorsRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toContainEqual({
       kind: 'sector',
       sectorKey: sectorKey(0, 1, 'nw'),

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { cellKey, edgeKey, lineKey, tileKey } from '../../domain/ir/keys'
+import {
+  addPearl,
+  fillAllTiles,
+  markRectLoop,
+} from '../../domain/rules/masyu/tests/testUtils'
 import { createMasyuPuzzle } from '../../domain/ir/masyu'
 import {
   buildTraceStatsView,
@@ -7,7 +12,7 @@ import {
 } from '../../domain/difficulty/traceStats'
 import { semanticEquals } from '../../domain/ir/normalize'
 import { createSlitherPuzzle } from '../../domain/ir/slither'
-import type { EdgeMark, LineMark, PuzzleIR } from '../../domain/ir/types'
+import type { PuzzleIR } from '../../domain/ir/types'
 import { createMasyuCutParityRule } from '../../domain/rules/masyu/rules/cutParity'
 import { buildPuzzleFromSteps, runNextRule } from '../../domain/rules/engine'
 import {
@@ -21,50 +26,18 @@ import type { RuleStep } from '../../domain/rules/types'
 
 const SAMPLE_URL = 'https://puzz.link/p?slither/3/3/g0h'
 
-const markEdge = (puzzle: PuzzleIR, edge: string, mark: EdgeMark): void => {
-  puzzle.edges[edge] = { ...puzzle.edges[edge], mark }
-}
-
-const markLine = (puzzle: PuzzleIR, line: string, mark: LineMark): void => {
-  puzzle.lines[line] = { ...puzzle.lines[line], mark }
-}
-
-const createSolvedLoopPuzzle = (): PuzzleIR => {
+const createSolvedLoopPuzzle = () => {
   const puzzle = createSlitherPuzzle(1, 1)
-  markEdge(puzzle, edgeKey([0, 0], [0, 1]), 'line')
-  markEdge(puzzle, edgeKey([1, 0], [1, 1]), 'line')
-  markEdge(puzzle, edgeKey([0, 0], [1, 0]), 'line')
-  markEdge(puzzle, edgeKey([0, 1], [1, 1]), 'line')
+  for (const edge of Object.values(puzzle.edges)) edge.mark = 'line'
   return puzzle
 }
 
-const createSolvedMasyuLoopPuzzle = (): PuzzleIR => {
+const createSolvedMasyuLoopPuzzle = () => {
   const puzzle = createMasyuPuzzle(4, 4)
-  for (let col = 0; col < 3; col += 1) {
-    markLine(puzzle, lineKey([0, col], [0, col + 1]), 'line')
-    markLine(puzzle, lineKey([3, col], [3, col + 1]), 'line')
-  }
-  for (let row = 0; row < 3; row += 1) {
-    markLine(puzzle, lineKey([row, 0], [row + 1, 0]), 'line')
-    markLine(puzzle, lineKey([row, 3], [row + 1, 3]), 'line')
-  }
-  for (const [key, line] of Object.entries(puzzle.lines)) {
-    if (line.mark === 'unknown') {
-      markLine(puzzle, key, 'blank')
-    }
-  }
-  puzzle.cells[cellKey(0, 0)] = { clue: { kind: 'pearl', color: 'black' } }
-  puzzle.cells[cellKey(0, 1)] = { clue: { kind: 'pearl', color: 'white' } }
+  markRectLoop(puzzle, 0, 0, 3, 3)
+  addPearl(puzzle, 0, 0, 'black')
+  addPearl(puzzle, 0, 1, 'white')
   return puzzle
-}
-
-const fillAllMasyuTiles = (
-  puzzle: PuzzleIR,
-  fill: 'green' | 'yellow' = 'yellow',
-): void => {
-  for (const key of Object.keys(puzzle.tiles)) {
-    puzzle.tiles[key] = { ...puzzle.tiles[key], fill }
-  }
 }
 
 const makeEdgeSteps = (puzzle: PuzzleIR, count: number): RuleStep[] =>
@@ -402,10 +375,7 @@ describe('solver puzzle loading', () => {
   it('loadPuzzle clones the incoming puzzle and resets terminal state', () => {
     useSolverStore.getState().nextStep()
     expect(useSolverStore.getState().pointer).toBeGreaterThan(0)
-    useSolverStore.setState((state) => ({
-      ...state,
-      terminalReport: mockTerminalReport,
-    }))
+    useSolverStore.setState({ terminalReport: mockTerminalReport })
     const puzzle = createSlitherPuzzle(4, 4)
     puzzle.cells[cellKey(0, 0)] = { clue: { kind: 'number', value: 2 } }
     useSolverStore.getState().loadPuzzle(puzzle, {
@@ -461,228 +431,84 @@ describe('solver puzzle loading', () => {
 })
 
 describe('solver terminal reports', () => {
-  beforeEach(() => {
-    const puzzle = createSolvedLoopPuzzle()
-    useSolverStore.setState((state) => ({
-      ...state,
-      pluginId: 'slitherlink',
-      initialPuzzle: puzzle,
-      currentPuzzle: puzzle,
-      steps: [],
-      pointer: 0,
-      highlightedCells: [],
-      highlightedColorCells: [],
-      highlightedEdges: [],
-      terminalReport: null,
-    }))
-  })
+  it.each(['solved', 'stalled'])(
+    'Slitherlink terminal reports and highlights when %s',
+    async (status) => {
+      const solved = status === 'solved'
+      const puzzle = solved
+        ? createSolvedLoopPuzzle()
+        : createSlitherPuzzle(1, 1)
+      const highlights = {
+        highlightedCells: [cellKey(0, 0)],
+        highlightedColorCells: [cellKey(0, 0)],
+        highlightedEdges: [edgeKey([0, 0], [0, 1])],
+      }
+      useSolverStore.getState().loadPuzzle(puzzle)
+      useSolverStore.setState(highlights)
+      await useSolverStore.getState().solveAll()
+      const finished = useSolverStore.getState()
+      expect(finished.isRunning).toBe(false)
+      expect(finished.terminalReport).toMatchObject({
+        status,
+        stepCount: finished.pointer,
+      })
+      expect(finished.terminalReport?.totalDurationMs).toBeGreaterThanOrEqual(0)
 
-  it('writes a terminal report when nextStep finds no available rule', async () => {
-    await useSolverStore.getState().solveAll()
-    const terminalState = useSolverStore.getState()
-    useSolverStore.setState((state) => ({ ...state, terminalReport: null }))
+      useSolverStore.setState({ ...highlights, terminalReport: null })
+      useSolverStore.getState().nextStep()
+      const state = useSolverStore.getState()
+      expect(state.terminalReport).toMatchObject({
+        status,
+        stepCount: finished.pointer,
+      })
+      expect(state.terminalReport?.totalDurationMs).toBeGreaterThanOrEqual(0)
+      expect(state).toMatchObject(
+        solved
+          ? {
+              highlightedCells: [],
+              highlightedColorCells: [],
+              highlightedEdges: [],
+            }
+          : highlights,
+      )
+    },
+  )
 
-    useSolverStore.getState().nextStep()
-
-    expect(useSolverStore.getState().terminalReport).toMatchObject({
-      status: 'solved',
-      stepCount: terminalState.pointer,
-    })
-    expect(
-      useSolverStore.getState().terminalReport?.totalDurationMs,
-    ).toBeGreaterThanOrEqual(0)
-  })
-
-  it('clears affected highlights when terminal report is solved', async () => {
-    const solvedPuzzle = createSolvedLoopPuzzle()
-    const highlightedEdge = edgeKey([0, 0], [0, 1])
-    const highlightedCell = cellKey(0, 0)
-    useSolverStore.setState((state) => ({
-      ...state,
-      pluginId: 'slitherlink',
-      initialPuzzle: solvedPuzzle,
-      currentPuzzle: solvedPuzzle,
-      steps: [],
-      pointer: 0,
-      highlightedCells: [highlightedCell],
-      highlightedColorCells: [highlightedCell],
-      highlightedEdges: [highlightedEdge],
-      terminalReport: null,
-    }))
-    await useSolverStore.getState().solveAll()
-    expect(useSolverStore.getState().terminalReport?.status).toBe('solved')
-    useSolverStore.setState((state) => ({
-      ...state,
-      highlightedCells: [highlightedCell],
-      highlightedColorCells: [highlightedCell],
-      highlightedEdges: [highlightedEdge],
-      terminalReport: null,
-    }))
-
-    useSolverStore.getState().nextStep()
-
-    expect(useSolverStore.getState().terminalReport?.status).toBe('solved')
-    expect(useSolverStore.getState().highlightedCells).toEqual([])
-    expect(useSolverStore.getState().highlightedColorCells).toEqual([])
-    expect(useSolverStore.getState().highlightedEdges).toEqual([])
-  })
-
-  it('keeps affected highlights when terminal report is stalled', async () => {
-    const stalledPuzzle = createSlitherPuzzle(1, 1)
-    const highlightedEdge = edgeKey([0, 0], [0, 1])
-    const highlightedCell = cellKey(0, 0)
-    useSolverStore.setState((state) => ({
-      ...state,
-      pluginId: 'slitherlink',
-      initialPuzzle: stalledPuzzle,
-      currentPuzzle: stalledPuzzle,
-      steps: [],
-      pointer: 0,
-      highlightedCells: [highlightedCell],
-      highlightedColorCells: [highlightedCell],
-      highlightedEdges: [highlightedEdge],
-      terminalReport: null,
-    }))
-    await useSolverStore.getState().solveAll()
-    expect(useSolverStore.getState().terminalReport?.status).toBe('stalled')
-    useSolverStore.setState((state) => ({
-      ...state,
-      highlightedCells: [highlightedCell],
-      highlightedColorCells: [highlightedCell],
-      highlightedEdges: [highlightedEdge],
-      terminalReport: null,
-    }))
-
-    useSolverStore.getState().nextStep()
-
-    expect(useSolverStore.getState().terminalReport?.status).toBe('stalled')
-    expect(useSolverStore.getState().highlightedCells).toEqual([
-      highlightedCell,
-    ])
-    expect(useSolverStore.getState().highlightedColorCells).toEqual([
-      highlightedCell,
-    ])
-    expect(useSolverStore.getState().highlightedEdges).toEqual([
-      highlightedEdge,
-    ])
-  })
-
-  it('writes a terminal report when solveAll reaches no progress', async () => {
-    const pending = useSolverStore.getState().solveAll()
-    await pending
-
-    expect(useSolverStore.getState().terminalReport).toMatchObject({
-      status: 'solved',
-      stepCount: useSolverStore.getState().pointer,
-    })
-    expect(
-      useSolverStore.getState().terminalReport?.totalDurationMs,
-    ).toBeGreaterThanOrEqual(0)
-    expect(useSolverStore.getState().isRunning).toBe(false)
-  })
-
-  it('writes a Masyu terminal report when nextStep finds no available rule', () => {
-    const puzzle = createSolvedMasyuLoopPuzzle()
-    fillAllMasyuTiles(puzzle)
-    useSolverStore.setState((state) => ({
-      ...state,
-      pluginId: 'masyu',
-      initialPuzzle: puzzle,
-      currentPuzzle: puzzle,
-      steps: [],
-      pointer: 0,
-      highlightedLines: [],
-      terminalReport: null,
-    }))
-
-    useSolverStore.getState().nextStep()
-
-    expect(useSolverStore.getState().terminalReport).toMatchObject({
-      status: 'solved',
-      stepCount: 0,
-      stats: {
-        unitLabel: 'Lines',
-      },
-    })
-  })
-
-  it('clears affected line highlights when a Masyu terminal report is solved', () => {
-    const puzzle = createSolvedMasyuLoopPuzzle()
-    fillAllMasyuTiles(puzzle)
-    const highlightedLine = lineKey([0, 0], [0, 1])
-    useSolverStore.setState((state) => ({
-      ...state,
-      pluginId: 'masyu',
-      initialPuzzle: puzzle,
-      currentPuzzle: puzzle,
-      steps: [],
-      pointer: 0,
-      highlightedLines: [highlightedLine],
-      terminalReport: null,
-    }))
-
-    useSolverStore.getState().nextStep()
-
-    expect(useSolverStore.getState().terminalReport?.status).toBe('solved')
-    expect(useSolverStore.getState().highlightedLines).toEqual([])
-  })
-
-  it('keeps affected line highlights when a Masyu terminal report is stalled', () => {
-    const puzzle = createMasyuPuzzle(2, 2)
-    fillAllMasyuTiles(puzzle)
-    for (const key of Object.keys(puzzle.lines)) {
-      markLine(puzzle, key, 'blank')
-    }
-    const highlightedLine = lineKey([0, 0], [0, 1])
-    useSolverStore.setState((state) => ({
-      ...state,
-      pluginId: 'masyu',
-      initialPuzzle: puzzle,
-      currentPuzzle: puzzle,
-      steps: [],
-      pointer: 0,
-      highlightedLines: [highlightedLine],
-      terminalReport: null,
-    }))
-
-    useSolverStore.getState().nextStep()
-
-    expect(useSolverStore.getState().terminalReport?.status).toBe('stalled')
-    expect(useSolverStore.getState().highlightedLines).toEqual([
-      highlightedLine,
-    ])
-  })
+  it.each(['solved', 'stalled'])(
+    'Masyu line report and highlights when %s',
+    (status) => {
+      const solved = status === 'solved'
+      const puzzle = solved
+        ? createSolvedMasyuLoopPuzzle()
+        : createMasyuPuzzle(2, 2)
+      for (const line of Object.values(puzzle.lines)) {
+        if (line.mark === 'unknown') line.mark = 'blank'
+      }
+      fillAllTiles(puzzle, 'yellow')
+      const highlightedLines = [lineKey([0, 0], [0, 1])]
+      useSolverStore.getState().loadPuzzle(puzzle)
+      useSolverStore.setState({ highlightedLines })
+      useSolverStore.getState().nextStep()
+      const state = useSolverStore.getState()
+      expect(state.terminalReport).toMatchObject({
+        status,
+        stepCount: 0,
+        stats: { unitLabel: 'Lines' },
+      })
+      expect(state.highlightedLines).toEqual(solved ? [] : highlightedLines)
+    },
+  )
 
   it('keeps terminal report when moving back in the timeline', () => {
-    const step: RuleStep = {
-      id: 'step-1',
-      ruleId: 'test-rule',
-      ruleName: 'Test Rule',
-      message: 'test',
-      diffs: [
-        {
-          kind: 'edge',
-          edgeKey: edgeKey([0, 0], [0, 1]),
-          from: 'unknown',
-          to: 'line',
-        },
-      ],
-      affectedCells: [],
-      affectedEdges: [edgeKey([0, 0], [0, 1])],
-      affectedSectors: [],
-      timestamp: Date.now(),
-      durationMs: 12,
-    }
     const initialPuzzle = createSlitherPuzzle(1, 1)
-    const currentPuzzle = createSolvedLoopPuzzle()
-    useSolverStore.setState((state) => ({
-      ...state,
-      initialPuzzle,
-      currentPuzzle,
-      steps: [step],
+    const steps = makeEdgeSteps(initialPuzzle, 1)
+    useSolverStore.getState().loadPuzzle(initialPuzzle)
+    useSolverStore.setState({
+      currentPuzzle: buildPuzzleFromSteps(initialPuzzle, steps, 1),
+      steps,
       pointer: 1,
       terminalReport: mockTerminalReport,
-    }))
+    })
 
     useSolverStore.getState().prevStep()
 
@@ -690,24 +516,15 @@ describe('solver terminal reports', () => {
   })
 
   it('clears terminal report when resetting, importing, or loading a puzzle', () => {
-    useSolverStore.setState((state) => ({
-      ...state,
-      terminalReport: mockTerminalReport,
-    }))
+    useSolverStore.setState({ terminalReport: mockTerminalReport })
     useSolverStore.getState().loadDefaultPuzzle()
     expect(useSolverStore.getState().terminalReport).toBeNull()
 
-    useSolverStore.setState((state) => ({
-      ...state,
-      terminalReport: mockTerminalReport,
-    }))
+    useSolverStore.setState({ terminalReport: mockTerminalReport })
     useSolverStore.getState().importFromUrl(SAMPLE_URL, 'slitherlink')
     expect(useSolverStore.getState().terminalReport).toBeNull()
 
-    useSolverStore.setState((state) => ({
-      ...state,
-      terminalReport: mockTerminalReport,
-    }))
+    useSolverStore.setState({ terminalReport: mockTerminalReport })
     useSolverStore
       .getState()
       .loadPuzzle(createSlitherPuzzle(5, 5), { pluginId: 'slitherlink' })

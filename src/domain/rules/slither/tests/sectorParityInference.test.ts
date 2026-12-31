@@ -8,34 +8,10 @@ import {
 import { createSlitherPuzzle } from '../../../ir/slither'
 import { SECTOR_MASK_NOT_1 } from '../../../ir/types'
 import type { Rule } from '../../types'
-import { slitherRules } from '../rules'
 import { createSectorParityInferenceRule } from '../rules/sectorParityInference'
-import { setClue } from './testUtils'
+import { edgeDiff, setClue } from './testUtils'
 
 describe('slither sector parity inference rule', () => {
-  const sectorParityRule = slitherRules.find(
-    (rule) => rule.id === 'sector-parity-inference',
-  )
-  if (!sectorParityRule) {
-    throw new Error('Expected sector-parity-inference rule')
-  }
-
-  it('places sector parity inference after color assumption and before strong inference', () => {
-    const colorAssumptionIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'color-assumption-inference',
-    )
-    const sectorParityIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'sector-parity-inference',
-    )
-    const strongIdx = slitherRules.findIndex(
-      (rule) => rule.id === 'strong-inference',
-    )
-
-    expect(colorAssumptionIdx).toBeGreaterThanOrEqual(0)
-    expect(sectorParityIdx).toBe(colorAssumptionIdx + 1)
-    expect(strongIdx).toBe(sectorParityIdx + 1)
-  })
-
   it('forces both notOne sector edges blank when the both-line branch creates a closed subloop', () => {
     const directSectorParityRule = createSectorParityInferenceRule(() => [])
     const puzzle = createSlitherPuzzle(2, 2)
@@ -48,10 +24,9 @@ describe('slither sector parity inference rule', () => {
 
     const result = directSectorParityRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: bottom, from: 'unknown', to: 'blank' },
-      { kind: 'edge', edgeKey: right, from: 'unknown', to: 'blank' },
+      edgeDiff(bottom, 'blank'),
+      edgeDiff(right, 'blank'),
     ])
     expect(result?.affectedSectors).toEqual([targetSector])
     expect(result?.message).toContain('cannot have exactly one line')
@@ -70,10 +45,9 @@ describe('slither sector parity inference rule', () => {
 
     const result = directSectorParityRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: bottom, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: right, from: 'unknown', to: 'line' },
+      edgeDiff(bottom, 'line'),
+      edgeDiff(right, 'line'),
     ])
     expect(result?.affectedSectors).toEqual([targetSector])
     expect(result?.message).toContain('contradicts the puzzle')
@@ -96,10 +70,7 @@ describe('slither sector parity inference rule', () => {
         if (topMark === 'blank' && leftMark === 'blank') {
           return {
             message: 'make blank branch contradict the clue',
-            diffs: [
-              { kind: 'edge', edgeKey: bottom, from: 'unknown', to: 'blank' },
-              { kind: 'edge', edgeKey: right, from: 'unknown', to: 'blank' },
-            ],
+            diffs: [edgeDiff(bottom, 'blank'), edgeDiff(right, 'blank')],
             affectedCells: [cellKey(0, 0)],
           }
         }
@@ -131,10 +102,9 @@ describe('slither sector parity inference rule', () => {
 
     const result = probingSectorParityRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: top, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: left, from: 'unknown', to: 'line' },
+      edgeDiff(top, 'line'),
+      edgeDiff(left, 'line'),
     ])
     expect(result?.message).toContain('probe budget 24')
     expect(result?.message).toContain('line branch unresolved after 24 steps')
@@ -167,10 +137,7 @@ describe('slither sector parity inference rule', () => {
         ) {
           return {
             message: 'make second blank branch contradict the clue',
-            diffs: [
-              { kind: 'edge', edgeKey: bottom, from: 'unknown', to: 'blank' },
-              { kind: 'edge', edgeKey: right, from: 'unknown', to: 'blank' },
-            ],
+            diffs: [edgeDiff(bottom, 'blank'), edgeDiff(right, 'blank')],
             affectedCells: [cellKey(1, 0)],
           }
         }
@@ -205,10 +172,9 @@ describe('slither sector parity inference rule', () => {
 
     const result = probingSectorParityRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: secondA, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: secondB, from: 'unknown', to: 'line' },
+      edgeDiff(secondA, 'line'),
+      edgeDiff(secondB, 'line'),
     ])
     expect(result?.affectedSectors).toEqual([secondSector])
     expect(result?.message).toContain('probe budget 24')

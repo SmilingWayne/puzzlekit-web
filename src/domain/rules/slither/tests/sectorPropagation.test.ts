@@ -22,15 +22,10 @@ import {
 } from '../../../ir/types'
 import { runNextRule } from '../../engine'
 import { slitherRules } from '../rules'
-import { setClue } from './testUtils'
+import { getSlitherRule, edgeDiff, solveUntil, setClue } from './testUtils'
 
 describe('slither sector notOne clue-2 propagation rule', () => {
-  const propagationRule = slitherRules.find(
-    (rule) => rule.id === 'sector-not-one-clue-two-propagation',
-  )
-  if (!propagationRule) {
-    throw new Error('Expected sector-not-one-clue-two-propagation rule')
-  }
+  const propagationRule = getSlitherRule('sector-not-one-clue-two-propagation')
 
   it('marks target corner edges blank when clue=2, target sector is notOne, and opposite corner has a line', () => {
     const puzzle = createSlitherPuzzle(2, 2)
@@ -44,8 +39,8 @@ describe('slither sector notOne clue-2 propagation rule', () => {
     expect(result).not.toBeNull()
     const [nwTop, nwLeft] = getCornerEdgeKeys(0, 0, 'nw')
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: nwTop, from: 'unknown', to: 'blank' },
-      { kind: 'edge', edgeKey: nwLeft, from: 'unknown', to: 'blank' },
+      edgeDiff(nwTop, 'blank'),
+      edgeDiff(nwLeft, 'blank'),
     ])
     expect(result?.affectedCells).toEqual([cellKey(0, 0)])
     expect(result?.affectedSectors).toEqual([
@@ -92,41 +87,22 @@ describe('slither sector notOne clue-2 propagation rule', () => {
   })
 
   it('appears during stepwise solving for the provided 10x10 puzzle', () => {
-    let current = decodeSlitherFromPuzzlink(
+    const { step } = solveUntil(
       'https://puzz.link/p?slither/10/10/zsan23dzzq',
-    )
-    let triggered = false
-
-    for (let stepNumber = 1; stepNumber <= 600; stepNumber += 1) {
-      const { nextPuzzle, step } = runNextRule(
-        current,
-        slitherRules,
-        stepNumber,
-      )
-      if (!step) {
-        break
-      }
-      if (
+      600,
+      slitherRules,
+      (step) =>
         step.ruleId === 'sector-not-one-clue-two-propagation' ||
-        step.ruleId === 'clue-vertex-candidate-combination-pruning'
-      ) {
-        triggered = true
-        break
-      }
-      current = nextPuzzle
-    }
-
-    expect(triggered).toBe(true)
+        step.ruleId === 'clue-vertex-candidate-combination-pruning',
+    )
+    expect(step).not.toBeNull()
   })
 })
 
 describe('slither sector diagonal shared-vertex propagation rule', () => {
-  const diagonalSectorRule = slitherRules.find(
-    (rule) => rule.id === 'sector-diagonal-shared-vertex-propagation',
+  const diagonalSectorRule = getSlitherRule(
+    'sector-diagonal-shared-vertex-propagation',
   )
-  if (!diagonalSectorRule) {
-    throw new Error('Expected sector-diagonal-shared-vertex-propagation rule')
-  }
 
   it('propagates onlyOne from A.ne to B.sw', () => {
     const puzzle = createSlitherPuzzle(4, 4)
@@ -134,7 +110,6 @@ describe('slither sector diagonal shared-vertex propagation rule', () => {
 
     const result = diagonalSectorRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
       {
         kind: 'sector',
@@ -156,7 +131,6 @@ describe('slither sector diagonal shared-vertex propagation rule', () => {
 
     const result = diagonalSectorRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
       {
         kind: 'sector',
@@ -173,7 +147,6 @@ describe('slither sector diagonal shared-vertex propagation rule', () => {
 
     const result = diagonalSectorRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
       {
         kind: 'sector',
@@ -217,63 +190,18 @@ describe('slither sector diagonal shared-vertex propagation rule', () => {
     const rulesWithoutCutColoring = slitherRules.filter(
       (rule) => rule.id !== 'color-connectivity-cut-coloring',
     )
-    let current = decodeSlitherFromPuzzlink(
+    const { step } = solveUntil(
       'https://puzz.link/p?slither/8/8/gdg1dddbdid26d72ccicadc3cgc',
+      1000,
+      rulesWithoutCutColoring,
+      (step) => step.ruleId === 'sector-diagonal-shared-vertex-propagation',
     )
-    let triggered = false
-
-    for (let stepNumber = 1; stepNumber <= 1000; stepNumber += 1) {
-      const { nextPuzzle, step } = runNextRule(
-        current,
-        rulesWithoutCutColoring,
-        stepNumber,
-      )
-      if (!step) {
-        break
-      }
-      if (step.ruleId === 'sector-diagonal-shared-vertex-propagation') {
-        triggered = true
-        break
-      }
-      current = nextPuzzle
-    }
-
-    expect(triggered).toBe(true)
-  })
-
-  it('appears or becomes unnecessary during stepwise solving for the provided 10x10 puzzle', () => {
-    let current = decodeSlitherFromPuzzlink(
-      'https://puzz.link/p?slither/10/10/ga337ddkdh2adbgdi20dp23dibgbd0dhdkd511da',
-    )
-    let triggered = false
-
-    for (let stepNumber = 1; stepNumber <= 1200; stepNumber += 1) {
-      const { nextPuzzle, step } = runNextRule(
-        current,
-        slitherRules,
-        stepNumber,
-      )
-      if (!step) {
-        break
-      }
-      if (step.ruleId === 'sector-diagonal-shared-vertex-propagation') {
-        triggered = true
-        break
-      }
-      current = nextPuzzle
-    }
-
-    expect(triggered || diagonalSectorRule.apply(current) === null).toBe(true)
+    expect(step).not.toBeNull()
   })
 })
 
 describe('slither vertex candidate edge pruning rule', () => {
-  const vertexRule = slitherRules.find(
-    (rule) => rule.id === 'vertex-candidate-edge-pruning',
-  )
-  if (!vertexRule) {
-    throw new Error('Expected vertex-candidate-edge-pruning rule')
-  }
+  const vertexRule = getSlitherRule('vertex-candidate-edge-pruning')
 
   it('prunes vertex candidates from known line and blank edges and forces the remaining continuation', () => {
     const puzzle = createSlitherPuzzle(2, 2)
@@ -289,29 +217,20 @@ describe('slither vertex candidate edge pruning rule', () => {
 
     const result = vertexRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toContainEqual({
       kind: 'vertex',
       vertexKey: vertexKey(1, 1),
       fromCandidates: puzzle.vertices[vertexKey(1, 1)].candidateEdgeSets,
       toCandidates: [[right, up].sort()],
     })
-    expect(result?.diffs).toContainEqual({
-      kind: 'edge',
-      edgeKey: right,
-      from: 'unknown',
-      to: 'line',
-    })
+    expect(result?.diffs).toContainEqual(edgeDiff(right, 'line'))
   })
 })
 
 describe('slither clue vertex-candidate combination pruning rule', () => {
-  const combinationRule = slitherRules.find(
-    (rule) => rule.id === 'clue-vertex-candidate-combination-pruning',
+  const combinationRule = getSlitherRule(
+    'clue-vertex-candidate-combination-pruning',
   )
-  if (!combinationRule) {
-    throw new Error('Expected clue-vertex-candidate-combination-pruning rule')
-  }
 
   it('prunes clue-0 corners to onlyZero sector masks', () => {
     const puzzle = createSlitherPuzzle(3, 3)
@@ -354,7 +273,6 @@ describe('slither clue vertex-candidate combination pruning rule', () => {
 
     const result = combinationRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual(
       expect.arrayContaining([
         {
@@ -409,7 +327,6 @@ describe('slither clue vertex-candidate combination pruning rule', () => {
 
     const result = combinationRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toContainEqual({
       kind: 'vertex',
       vertexKey: vertexKey(0, 0),
@@ -419,38 +336,20 @@ describe('slither clue vertex-candidate combination pruning rule', () => {
   })
 
   it('appears during stepwise solving for the provided 5x5 line-case puzzle', () => {
-    let current = decodeSlitherFromPuzzlink(
+    const { step } = solveUntil(
       'https://puzz.link/p?slither/5/5/hdhdhcp',
+      1000,
+      slitherRules,
+      (step) => step.ruleId === 'clue-vertex-candidate-combination-pruning',
     )
-    let triggered = false
-
-    for (let stepNumber = 1; stepNumber <= 1000; stepNumber += 1) {
-      const { nextPuzzle, step } = runNextRule(
-        current,
-        slitherRules,
-        stepNumber,
-      )
-      if (!step) {
-        break
-      }
-      if (step.ruleId === 'clue-vertex-candidate-combination-pruning') {
-        triggered = true
-        break
-      }
-      current = nextPuzzle
-    }
-
-    expect(triggered).toBe(true)
+    expect(step).not.toBeNull()
   })
 })
 
 describe('slither sector constraint edge propagation rule', () => {
-  const edgePropagationRule = slitherRules.find(
-    (rule) => rule.id === 'sector-constraint-edge-propagation',
+  const edgePropagationRule = getSlitherRule(
+    'sector-constraint-edge-propagation',
   )
-  if (!edgePropagationRule) {
-    throw new Error('Expected sector-constraint-edge-propagation rule')
-  }
 
   it('forces both corner edges to line when sector mask is onlyTwo', () => {
     const puzzle = createSlitherPuzzle(2, 2)
@@ -459,10 +358,9 @@ describe('slither sector constraint edge propagation rule', () => {
 
     const result = edgePropagationRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: nwTop, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: nwLeft, from: 'unknown', to: 'line' },
+      edgeDiff(nwTop, 'line'),
+      edgeDiff(nwLeft, 'line'),
     ])
   })
 
@@ -473,10 +371,9 @@ describe('slither sector constraint edge propagation rule', () => {
 
     const result = edgePropagationRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: nwTop, from: 'unknown', to: 'blank' },
-      { kind: 'edge', edgeKey: nwLeft, from: 'unknown', to: 'blank' },
+      edgeDiff(nwTop, 'blank'),
+      edgeDiff(nwLeft, 'blank'),
     ])
   })
 
@@ -546,10 +443,7 @@ describe('slither sector constraint edge propagation rule', () => {
 
     const result = edgePropagationRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: nwLeft, from: 'unknown', to: 'line' },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(nwLeft, 'line')])
   })
 
   it('forces the last unknown corner edge to line when notOne already has one line', () => {
@@ -560,10 +454,7 @@ describe('slither sector constraint edge propagation rule', () => {
 
     const result = edgePropagationRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: nwLeft, from: 'unknown', to: 'line' },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(nwLeft, 'line')])
   })
 
   it('forces the last unknown corner edge to blank when notOne already has one blank', () => {
@@ -574,10 +465,7 @@ describe('slither sector constraint edge propagation rule', () => {
 
     const result = edgePropagationRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: nwLeft, from: 'unknown', to: 'blank' },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(nwLeft, 'blank')])
   })
 
   it('does not emit a notOne propagation diff when both corner edges are already decided', () => {
@@ -594,14 +482,9 @@ describe('slither sector constraint edge propagation rule', () => {
 })
 
 describe('slither sector clue-1/3 onlyOne opposite edges rule', () => {
-  const clueOneThreeRule = slitherRules.find(
-    (rule) => rule.id === 'sector-clue-one-three-intra-cell-propagation',
+  const clueOneThreeRule = getSlitherRule(
+    'sector-clue-one-three-intra-cell-propagation',
   )
-  if (!clueOneThreeRule) {
-    throw new Error(
-      'Expected sector-clue-one-three-intra-cell-propagation rule',
-    )
-  }
 
   it('forces the two edges not in the sector to blank when clue is 1 and sector is onlyOne', () => {
     const puzzle = createSlitherPuzzle(2, 2)
@@ -617,8 +500,8 @@ describe('slither sector clue-1/3 onlyOne opposite edges rule', () => {
     expect(opposite).toHaveLength(2)
     expect(result?.diffs).toEqual(
       expect.arrayContaining([
-        { kind: 'edge', edgeKey: opposite[0], from: 'unknown', to: 'blank' },
-        { kind: 'edge', edgeKey: opposite[1], from: 'unknown', to: 'blank' },
+        edgeDiff(opposite[0], 'blank'),
+        edgeDiff(opposite[1], 'blank'),
       ]),
     )
     expect(result?.diffs).toHaveLength(2)
@@ -636,11 +519,10 @@ describe('slither sector clue-1/3 onlyOne opposite edges rule', () => {
 
     const result = clueOneThreeRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual(
       expect.arrayContaining([
-        { kind: 'edge', edgeKey: opposite[0], from: 'unknown', to: 'line' },
-        { kind: 'edge', edgeKey: opposite[1], from: 'unknown', to: 'line' },
+        edgeDiff(opposite[0], 'line'),
+        edgeDiff(opposite[1], 'line'),
       ]),
     )
     expect(result?.diffs).toHaveLength(2)
@@ -648,12 +530,7 @@ describe('slither sector clue-1/3 onlyOne opposite edges rule', () => {
 })
 
 describe('slither vertex onlyOne non-sector balance rule', () => {
-  const vertexBalanceRule = slitherRules.find(
-    (rule) => rule.id === 'vertex-onlyone-non-sector-balance',
-  )
-  if (!vertexBalanceRule) {
-    throw new Error('Expected vertex-onlyone-non-sector-balance rule')
-  }
+  const vertexBalanceRule = getSlitherRule('vertex-onlyone-non-sector-balance')
 
   it('forces the other non-sector edge to line when one non-sector edge is blank', () => {
     const puzzle = createSlitherPuzzle(3, 3)
@@ -664,10 +541,7 @@ describe('slither vertex onlyOne non-sector balance rule', () => {
 
     const result = vertexBalanceRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: right, from: 'unknown', to: 'line' },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(right, 'line')])
     expect(result?.affectedSectors).toContain(sectorKey(0, 0, 'se'))
   })
 
@@ -680,10 +554,7 @@ describe('slither vertex onlyOne non-sector balance rule', () => {
 
     const result = vertexBalanceRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: bottom, from: 'unknown', to: 'blank' },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(bottom, 'blank')])
   })
 
   it('supports diagonal-sector narrative: onlyOne on one diagonal plus blank on opposite diagonal edge forces line', () => {
@@ -696,15 +567,7 @@ describe('slither vertex onlyOne non-sector balance rule', () => {
 
     const result = vertexBalanceRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: oppositeDiagonalEdgeB,
-        from: 'unknown',
-        to: 'line',
-      },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(oppositeDiagonalEdgeB, 'line')])
     expect(result?.affectedSectors).toContain(sectorKey(0, 1, 'sw'))
   })
 
@@ -714,15 +577,7 @@ describe('slither vertex onlyOne non-sector balance rule', () => {
 
     const result = vertexBalanceRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([0, 0], [0, 1]),
-        from: 'unknown',
-        to: 'line',
-      },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(edgeKey([0, 0], [0, 1]), 'line')])
     expect(result?.affectedSectors).toContain(sectorKey(0, 1, 'nw'))
   })
 

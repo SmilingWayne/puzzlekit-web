@@ -4,15 +4,10 @@ import { cellKey, edgeKey, parseEdgeKey } from '../../../ir/keys'
 import { createSlitherPuzzle } from '../../../ir/slither'
 import { runNextRule } from '../../engine'
 import { slitherRules } from '../rules'
-import { setClue, getEdgeDiffKeys } from './testUtils'
+import { getSlitherRule, edgeDiff, setClue, getEdgeDiffKeys } from './testUtils'
 
 describe('slither contiguous 3-run boundaries rule', () => {
-  const threeRunRule = slitherRules.find(
-    (rule) => rule.id === 'contiguous-three-run-boundaries',
-  )
-  if (!threeRunRule) {
-    throw new Error('Expected contiguous-three-run-boundaries rule')
-  }
+  const threeRunRule = getSlitherRule('contiguous-three-run-boundaries')
 
   it('leaves the shared edge open when the six-edge perimeter can be the answer', () => {
     const puzzle = decodeSlitherFromPuzzlink(
@@ -36,54 +31,14 @@ describe('slither contiguous 3-run boundaries rule', () => {
     expect(result?.message).toContain('Adjacent 3s')
     expect(result?.affectedCells).toEqual(['1,1', '1,2', '1,3'])
     expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 1], [2, 1]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 2], [2, 2]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 3], [2, 3]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 4], [2, 4]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([0, 2], [1, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 2], [3, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([0, 3], [1, 3]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 3], [3, 3]),
-        from: 'unknown',
-        to: 'blank',
-      },
+      edgeDiff(edgeKey([1, 1], [2, 1]), 'line'),
+      edgeDiff(edgeKey([1, 2], [2, 2]), 'line'),
+      edgeDiff(edgeKey([1, 3], [2, 3]), 'line'),
+      edgeDiff(edgeKey([1, 4], [2, 4]), 'line'),
+      edgeDiff(edgeKey([0, 2], [1, 2]), 'blank'),
+      edgeDiff(edgeKey([2, 2], [3, 2]), 'blank'),
+      edgeDiff(edgeKey([0, 3], [1, 3]), 'blank'),
+      edgeDiff(edgeKey([2, 3], [3, 3]), 'blank'),
     ])
   })
 
@@ -99,54 +54,14 @@ describe('slither contiguous 3-run boundaries rule', () => {
     expect(result?.message).toContain('Adjacent 3s')
     expect(result?.affectedCells).toEqual(['1,2', '2,2', '3,2'])
     expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 2], [1, 3]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 2], [2, 3]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([3, 2], [3, 3]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([4, 2], [4, 3]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 1], [2, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 3], [2, 4]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([3, 1], [3, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([3, 3], [3, 4]),
-        from: 'unknown',
-        to: 'blank',
-      },
+      edgeDiff(edgeKey([1, 2], [1, 3]), 'line'),
+      edgeDiff(edgeKey([2, 2], [2, 3]), 'line'),
+      edgeDiff(edgeKey([3, 2], [3, 3]), 'line'),
+      edgeDiff(edgeKey([4, 2], [4, 3]), 'line'),
+      edgeDiff(edgeKey([2, 1], [2, 2]), 'blank'),
+      edgeDiff(edgeKey([2, 3], [2, 4]), 'blank'),
+      edgeDiff(edgeKey([3, 1], [3, 2]), 'blank'),
+      edgeDiff(edgeKey([3, 3], [3, 4]), 'blank'),
     ])
   })
 
@@ -177,8 +92,8 @@ describe('slither contiguous 3-run boundaries rule', () => {
     expect(result?.affectedCells).toEqual(['0,1', '0,2'])
     expect(getEdgeDiffKeys(result)).toEqual([unknownEdge, extensionBlank])
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: unknownEdge, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: extensionBlank, from: 'unknown', to: 'blank' },
+      edgeDiff(unknownEdge, 'line'),
+      edgeDiff(extensionBlank, 'blank'),
     ])
   })
 
@@ -190,19 +105,12 @@ describe('slither contiguous 3-run boundaries rule', () => {
 
     const result = threeRunRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toContainEqual({
-      kind: 'edge',
-      edgeKey: edgeKey([2, 1], [2, 2]),
-      from: 'unknown',
-      to: 'blank',
-    })
-    expect(result?.diffs).toContainEqual({
-      kind: 'edge',
-      edgeKey: edgeKey([3, 1], [3, 2]),
-      from: 'unknown',
-      to: 'blank',
-    })
+    expect(result?.diffs).toContainEqual(
+      edgeDiff(edgeKey([2, 1], [2, 2]), 'blank'),
+    )
+    expect(result?.diffs).toContainEqual(
+      edgeDiff(edgeKey([3, 1], [3, 2]), 'blank'),
+    )
     const blankEdgeKeys =
       result?.diffs.flatMap((d) =>
         d.kind === 'edge' && d.to === 'blank' ? [d.edgeKey] : [],
@@ -258,12 +166,7 @@ describe('slither contiguous 3-run boundaries rule', () => {
 })
 
 describe('slither diagonal adjacent 3 outer corners rule', () => {
-  const diagonalRule = slitherRules.find(
-    (rule) => rule.id === 'diagonal-adjacent-three-outer-corners',
-  )
-  if (!diagonalRule) {
-    throw new Error('Expected diagonal-adjacent-three-outer-corners rule')
-  }
+  const diagonalRule = getSlitherRule('diagonal-adjacent-three-outer-corners')
 
   it('forces outer-corner edges for main diagonal adjacent 3s', () => {
     const puzzle = createSlitherPuzzle(3, 3)
@@ -314,7 +217,6 @@ describe('slither diagonal adjacent 3 outer corners rule', () => {
 
     const result = diagonalRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual(['0,0', '1,1', '0,1', '1,0'])
     expect(getEdgeDiffKeys(result)).toEqual([
       edgeKey([0, 0], [1, 0]),
@@ -357,23 +259,17 @@ describe('slither diagonal adjacent 3 outer corners rule', () => {
 
     const result = diagonalRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual(['0,0', '1,1'])
     expect(getEdgeDiffKeys(result)).toEqual([unknownA, unknownB])
     expect(result?.diffs).toEqual([
-      { kind: 'edge', edgeKey: unknownA, from: 'unknown', to: 'line' },
-      { kind: 'edge', edgeKey: unknownB, from: 'unknown', to: 'line' },
+      edgeDiff(unknownA, 'line'),
+      edgeDiff(unknownB, 'line'),
     ])
   })
 })
 
 describe('slither adjacent 2-3 opposite-cross rule', () => {
-  const adjacentRule = slitherRules.find(
-    (rule) => rule.id === 'adjacent-two-three-opposite-cross',
-  )
-  if (!adjacentRule) {
-    throw new Error('Expected adjacent-two-three-opposite-cross rule')
-  }
+  const adjacentRule = getSlitherRule('adjacent-two-three-opposite-cross')
 
   it('forces the 3 opposite edge and shared-edge extensions for a horizontal 2-3 pair', () => {
     const puzzle = createSlitherPuzzle(4, 4)
@@ -383,27 +279,11 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
 
     const result = adjacentRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual([cellKey(1, 1), cellKey(1, 2)])
     expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 3], [2, 3]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([0, 2], [1, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 2], [3, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
+      edgeDiff(edgeKey([1, 3], [2, 3]), 'line'),
+      edgeDiff(edgeKey([0, 2], [1, 2]), 'blank'),
+      edgeDiff(edgeKey([2, 2], [3, 2]), 'blank'),
     ])
   })
 
@@ -415,27 +295,11 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
 
     const result = adjacentRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual([cellKey(1, 2), cellKey(1, 1)])
     expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 1], [2, 1]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([0, 2], [1, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 2], [3, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
+      edgeDiff(edgeKey([1, 1], [2, 1]), 'line'),
+      edgeDiff(edgeKey([0, 2], [1, 2]), 'blank'),
+      edgeDiff(edgeKey([2, 2], [3, 2]), 'blank'),
     ])
   })
 
@@ -447,27 +311,11 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
 
     const result = adjacentRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual([cellKey(1, 1), cellKey(2, 1)])
     expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([3, 1], [3, 2]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 0], [2, 1]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 2], [2, 3]),
-        from: 'unknown',
-        to: 'blank',
-      },
+      edgeDiff(edgeKey([3, 1], [3, 2]), 'line'),
+      edgeDiff(edgeKey([2, 0], [2, 1]), 'blank'),
+      edgeDiff(edgeKey([2, 2], [2, 3]), 'blank'),
     ])
   })
 
@@ -479,27 +327,11 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
 
     const result = adjacentRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.affectedCells).toEqual([cellKey(2, 1), cellKey(1, 1)])
     expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 1], [1, 2]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 0], [2, 1]),
-        from: 'unknown',
-        to: 'blank',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 2], [2, 3]),
-        from: 'unknown',
-        to: 'blank',
-      },
+      edgeDiff(edgeKey([1, 1], [1, 2]), 'line'),
+      edgeDiff(edgeKey([2, 0], [2, 1]), 'blank'),
+      edgeDiff(edgeKey([2, 2], [2, 3]), 'blank'),
     ])
   })
 
@@ -511,20 +343,9 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
 
     const result = adjacentRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
     expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([0, 3], [1, 3]),
-        from: 'unknown',
-        to: 'line',
-      },
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([1, 2], [2, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
+      edgeDiff(edgeKey([0, 3], [1, 3]), 'line'),
+      edgeDiff(edgeKey([1, 2], [2, 2]), 'blank'),
     ])
   })
 
@@ -548,14 +369,6 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
 
     const result = adjacentRule.apply(puzzle)
 
-    expect(result).not.toBeNull()
-    expect(result?.diffs).toEqual([
-      {
-        kind: 'edge',
-        edgeKey: edgeKey([2, 2], [3, 2]),
-        from: 'unknown',
-        to: 'blank',
-      },
-    ])
+    expect(result?.diffs).toEqual([edgeDiff(edgeKey([2, 2], [3, 2]), 'blank')])
   })
 })
