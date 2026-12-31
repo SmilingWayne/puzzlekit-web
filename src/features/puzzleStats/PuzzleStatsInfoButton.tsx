@@ -8,7 +8,8 @@ type Props = {
 }
 
 export const PuzzleStatsInfoButton = ({ pluginId, puzzle }: Props) => {
-  const [isOpen, setIsOpen] = useState(false)
+  const [mode, setMode] = useState<'closed' | 'preview' | 'open'>('closed')
+  const isOpen = mode !== 'closed'
   const stats = useMemo(() => {
     const plugin = puzzleRegistry.get(pluginId)
     return plugin?.getStats?.(puzzle) ?? null
@@ -25,10 +26,20 @@ export const PuzzleStatsInfoButton = ({ pluginId, puzzle }: Props) => {
         className="puzzle-stats-info-trigger"
         aria-label="Show puzzle stats"
         aria-describedby={`${pluginId}-puzzle-stats-panel`}
-        onBlur={() => setIsOpen(false)}
-        onFocus={() => setIsOpen(true)}
-        onMouseEnter={() => setIsOpen(true)}
-        onMouseLeave={() => setIsOpen(false)}
+        aria-expanded={isOpen}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setMode('closed')
+        }}
+        onClick={(event) => {
+          event.currentTarget.focus()
+          setMode(mode === 'open' ? 'closed' : 'open')
+        }}
+        onBlur={() => setMode('closed')}
+        onFocus={() => setMode('preview')}
+        onMouseEnter={() => setMode('preview')}
+        onMouseLeave={() => {
+          if (mode === 'preview') setMode('closed')
+        }}
       >
         info
       </button>
@@ -39,17 +50,14 @@ export const PuzzleStatsInfoButton = ({ pluginId, puzzle }: Props) => {
         hidden={!isOpen}
       >
         <strong>{stats.title}</strong>
-        <span className="puzzle-stats-summary">{stats.summary}</span>
         {stats.groups.map((group) => (
           <span className="puzzle-stats-group" key={group.title}>
             <span className="puzzle-stats-group-title">{group.title}</span>
             {group.items.map((item) => (
               <span className="puzzle-stats-row" key={item.label}>
                 <span>{item.label}</span>
-                <span>
-                  {item.value}
-                  {item.detail ? <small>{item.detail}</small> : null}
-                </span>
+                <span>{item.value}</span>
+                <small>{item.detail}</small>
               </span>
             ))}
           </span>

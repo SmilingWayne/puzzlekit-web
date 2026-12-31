@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { cellKey, edgeKey, lineKey, tileKey } from '../../domain/ir/keys'
 import { createMasyuPuzzle } from '../../domain/ir/masyu'
-import { buildTraceStatsView, rebuildTraceStatsCache } from '../../domain/difficulty/traceStats'
+import {
+  buildTraceStatsView,
+  rebuildTraceStatsCache,
+} from '../../domain/difficulty/traceStats'
 import { semanticEquals } from '../../domain/ir/normalize'
 import { createSlitherPuzzle } from '../../domain/ir/slither'
 import type { EdgeMark, LineMark, PuzzleIR } from '../../domain/ir/types'
 import { createMasyuCutParityRule } from '../../domain/rules/masyu/rules/cutParity'
 import { buildPuzzleFromSteps, runNextRule } from '../../domain/rules/engine'
 import {
-  DEFAULT_SOLVE_CHUNK_SIZE,
   DEFAULT_MASYU_SAMPLE_URL,
-  MAX_SOLVE_CHUNK_SIZE,
   REPLAY_CHECKPOINT_INTERVAL,
   sumRuleStepDurationMs,
   useSolverStore,
@@ -57,7 +58,10 @@ const createSolvedMasyuLoopPuzzle = (): PuzzleIR => {
   return puzzle
 }
 
-const fillAllMasyuTiles = (puzzle: PuzzleIR, fill: 'green' | 'yellow' = 'yellow'): void => {
+const fillAllMasyuTiles = (
+  puzzle: PuzzleIR,
+  fill: 'green' | 'yellow' = 'yellow',
+): void => {
   for (const key of Object.keys(puzzle.tiles)) {
     puzzle.tiles[key] = { ...puzzle.tiles[key], fill }
   }
@@ -111,10 +115,9 @@ const mockTerminalReport: TerminalSolveReport = {
 describe('solver timeline behavior', () => {
   beforeEach(() => {
     useSolverStore.getState().importFromUrl(SAMPLE_URL, 'slitherlink')
-    useSolverStore.getState().setSolveChunkSize(DEFAULT_SOLVE_CHUNK_SIZE)
   })
 
-  it('drops future branch after previous step and re-next', () => {
+  it('retains future steps after previous step and re-next', () => {
     const store = useSolverStore.getState()
     store.nextStep()
     expect(useSolverStore.getState().steps.length).toBe(1)
@@ -131,6 +134,29 @@ describe('solver timeline behavior', () => {
     expect(useSolverStore.getState().traceStatsCache.points).toHaveLength(2)
   })
 
+  it('reuses all 100 records when stepping forward from 20 or zero', () => {
+    const puzzle = createSlitherPuzzle(10, 10)
+    const steps = makeEdgeSteps(puzzle, 100)
+    const traceStatsCache = rebuildTraceStatsCache(puzzle, steps)
+    const store = useSolverStore.getState()
+    store.loadPuzzle(puzzle)
+    useSolverStore.setState({ steps, traceStatsCache })
+    for (const start of [20, 0]) {
+      store.goToStep(start)
+      store.nextStep()
+      const current = useSolverStore.getState()
+      expect(current.steps).toBe(steps)
+      expect(current.traceStatsCache).toBe(traceStatsCache)
+      expect(current.pointer).toBe(start + 1)
+      expect(
+        semanticEquals(
+          current.currentPuzzle,
+          buildPuzzleFromSteps(puzzle, steps, start + 1),
+        ),
+      ).toBe(true)
+    }
+  })
+
   it('keeps prevStep state consistent with replayed prefix state', () => {
     const store = useSolverStore.getState()
     store.nextStep()
@@ -140,7 +166,11 @@ describe('solver timeline behavior', () => {
 
     store.prevStep()
     const stateAfterPrev = useSolverStore.getState()
-    const replayed = buildPuzzleFromSteps(stateAfterPrev.initialPuzzle, stateAfterPrev.steps, stateAfterPrev.pointer)
+    const replayed = buildPuzzleFromSteps(
+      stateAfterPrev.initialPuzzle,
+      stateAfterPrev.steps,
+      stateAfterPrev.pointer,
+    )
 
     expect(semanticEquals(stateAfterPrev.currentPuzzle, replayed)).toBe(true)
   })
@@ -155,7 +185,9 @@ describe('solver timeline behavior', () => {
         ruleId: 'test-rule-a',
         ruleName: 'Test Rule A',
         message: 'first',
-        diffs: [{ kind: 'edge', edgeKey: firstEdge, from: 'unknown', to: 'line' }],
+        diffs: [
+          { kind: 'edge', edgeKey: firstEdge, from: 'unknown', to: 'line' },
+        ],
         affectedCells: [cellKey(0, 0)],
         affectedEdges: [firstEdge],
         affectedSectors: [],
@@ -167,7 +199,9 @@ describe('solver timeline behavior', () => {
         ruleId: 'test-rule-b',
         ruleName: 'Test Rule B',
         message: 'second',
-        diffs: [{ kind: 'edge', edgeKey: secondEdge, from: 'unknown', to: 'blank' }],
+        diffs: [
+          { kind: 'edge', edgeKey: secondEdge, from: 'unknown', to: 'blank' },
+        ],
         affectedCells: [cellKey(0, 1)],
         affectedEdges: [secondEdge],
         affectedSectors: [],
@@ -193,10 +227,15 @@ describe('solver timeline behavior', () => {
     const after = useSolverStore.getState()
 
     expect(after.pointer).toBe(1)
-    expect(semanticEquals(after.currentPuzzle, buildPuzzleFromSteps(initialPuzzle, steps, 1))).toBe(true)
+    expect(
+      semanticEquals(
+        after.currentPuzzle,
+        buildPuzzleFromSteps(initialPuzzle, steps, 1),
+      ),
+    ).toBe(true)
     expect(after.highlightedCells).toEqual([cellKey(0, 0)])
     expect(after.highlightedEdges).toEqual([firstEdge])
-    expect(after.terminalReport).toBeNull()
+    expect(after.terminalReport).toBe(mockTerminalReport)
   })
 
   it('goToStep clamps out-of-range targets and clears highlights at step zero', () => {
@@ -208,7 +247,9 @@ describe('solver timeline behavior', () => {
         ruleId: 'test-rule',
         ruleName: 'Test Rule',
         message: 'test',
-        diffs: [{ kind: 'edge', edgeKey: topEdge, from: 'unknown', to: 'line' }],
+        diffs: [
+          { kind: 'edge', edgeKey: topEdge, from: 'unknown', to: 'line' },
+        ],
         affectedCells: [cellKey(0, 0)],
         affectedEdges: [topEdge],
         affectedSectors: [],
@@ -234,7 +275,9 @@ describe('solver timeline behavior', () => {
     expect(useSolverStore.getState().highlightedCells).toEqual([])
     expect(useSolverStore.getState().highlightedColorCells).toEqual([])
     expect(useSolverStore.getState().highlightedEdges).toEqual([])
-    expect(semanticEquals(useSolverStore.getState().currentPuzzle, initialPuzzle)).toBe(true)
+    expect(
+      semanticEquals(useSolverStore.getState().currentPuzzle, initialPuzzle),
+    ).toBe(true)
 
     useSolverStore.getState().goToStep(99)
     expect(useSolverStore.getState().pointer).toBe(steps.length)
@@ -282,16 +325,25 @@ describe('solver timeline behavior', () => {
     useSolverStore.getState().goToStep(0)
 
     expect(useSolverStore.getState().traceStatsCache.points).toHaveLength(2)
-    expect(buildTraceStatsView(useSolverStore.getState().traceStatsCache, 0).current.coverageRatios.edge).toBe(0)
+    expect(
+      buildTraceStatsView(useSolverStore.getState().traceStatsCache, 0).current
+        .coverageRatios.edge,
+    ).toBe(0)
 
     useSolverStore.getState().goToStep(1)
 
-    expect(buildTraceStatsView(useSolverStore.getState().traceStatsCache, 1).current.coverageRatios.edge).toBe(0.25)
+    expect(
+      buildTraceStatsView(useSolverStore.getState().traceStatsCache, 1).current
+        .coverageRatios.edge,
+    ).toBe(0.25)
   })
 
   it('jumps across a large replay trace and matches a full rebuild', () => {
     const initialPuzzle = createSlitherPuzzle(1, REPLAY_CHECKPOINT_INTERVAL * 3)
-    const steps = makeEdgeSteps(initialPuzzle, REPLAY_CHECKPOINT_INTERVAL * 2 + 7)
+    const steps = makeEdgeSteps(
+      initialPuzzle,
+      REPLAY_CHECKPOINT_INTERVAL * 2 + 7,
+    )
     useSolverStore.setState((state) => ({
       ...state,
       initialPuzzle,
@@ -308,69 +360,23 @@ describe('solver timeline behavior', () => {
 
     useSolverStore.getState().goToStep(REPLAY_CHECKPOINT_INTERVAL + 3)
     const middle = useSolverStore.getState()
-    expect(semanticEquals(middle.currentPuzzle, buildPuzzleFromSteps(initialPuzzle, steps, middle.pointer))).toBe(true)
+    expect(
+      semanticEquals(
+        middle.currentPuzzle,
+        buildPuzzleFromSteps(initialPuzzle, steps, middle.pointer),
+      ),
+    ).toBe(true)
     expect(middle.pointer).toBe(REPLAY_CHECKPOINT_INTERVAL + 3)
-    expect(middle.terminalReport).toBeNull()
+    expect(middle.terminalReport).toBe(mockTerminalReport)
 
     useSolverStore.getState().goToStep(steps.length)
     const end = useSolverStore.getState()
-    expect(semanticEquals(end.currentPuzzle, buildPuzzleFromSteps(initialPuzzle, steps, steps.length))).toBe(true)
-  })
-
-})
-
-describe('solve chunk sizing', () => {
-  beforeEach(() => {
-    useSolverStore.getState().importFromUrl(SAMPLE_URL, 'slitherlink')
-    useSolverStore.getState().setSolveChunkSize(DEFAULT_SOLVE_CHUNK_SIZE)
-  })
-
-  it('clamps solve chunk size to the supported range', () => {
-    const store = useSolverStore.getState()
-
-    store.setSolveChunkSize(0)
-    expect(useSolverStore.getState().solveChunkSize).toBe(1)
-
-    store.setSolveChunkSize(-5)
-    expect(useSolverStore.getState().solveChunkSize).toBe(1)
-
-    store.setSolveChunkSize(12.8)
-    expect(useSolverStore.getState().solveChunkSize).toBe(12)
-
-    store.setSolveChunkSize(MAX_SOLVE_CHUNK_SIZE + 1)
-    expect(useSolverStore.getState().solveChunkSize).toBe(MAX_SOLVE_CHUNK_SIZE)
-
-    store.setSolveChunkSize(25)
-    store.setSolveChunkSize(Number.NaN)
-    expect(useSolverStore.getState().solveChunkSize).toBe(25)
-  })
-
-  it('solveAll defaults to solveChunkSize and still accepts an explicit limit', async () => {
-    const state = useSolverStore.getState()
-    const originalNextStep = state.nextStep
-    let calls = 0
-    useSolverStore.setState({
-      ...state,
-      pointer: 0,
-      steps: [],
-      currentPuzzle: state.initialPuzzle,
-      terminalReport: null,
-      isRunning: false,
-      nextStep: () => {
-        calls += 1
-        useSolverStore.setState((current) => ({ ...current, pointer: current.pointer + 1 }))
-      },
-    })
-
-    await useSolverStore.getState().solveAll()
-    expect(calls).toBe(DEFAULT_SOLVE_CHUNK_SIZE)
-
-    calls = 0
-    useSolverStore.setState((current) => ({ ...current, pointer: 0, terminalReport: null }))
-    await useSolverStore.getState().solveAll(100)
-    expect(calls).toBe(100)
-
-    useSolverStore.setState((current) => ({ ...current, nextStep: originalNextStep }))
+    expect(
+      semanticEquals(
+        end.currentPuzzle,
+        buildPuzzleFromSteps(initialPuzzle, steps, steps.length),
+      ),
+    ).toBe(true)
   })
 })
 
@@ -396,7 +402,10 @@ describe('solver puzzle loading', () => {
   it('loadPuzzle clones the incoming puzzle and resets terminal state', () => {
     useSolverStore.getState().nextStep()
     expect(useSolverStore.getState().pointer).toBeGreaterThan(0)
-    useSolverStore.setState((state) => ({ ...state, terminalReport: mockTerminalReport }))
+    useSolverStore.setState((state) => ({
+      ...state,
+      terminalReport: mockTerminalReport,
+    }))
     const puzzle = createSlitherPuzzle(4, 4)
     puzzle.cells[cellKey(0, 0)] = { clue: { kind: 'number', value: 2 } }
     useSolverStore.getState().loadPuzzle(puzzle, {
@@ -417,7 +426,9 @@ describe('solver puzzle loading', () => {
   })
 
   it('importFromUrl replaces a partial custom solve', () => {
-    useSolverStore.getState().loadPuzzle(createSlitherPuzzle(4, 4), { pluginId: 'slitherlink' })
+    useSolverStore
+      .getState()
+      .loadPuzzle(createSlitherPuzzle(4, 4), { pluginId: 'slitherlink' })
     useSolverStore.getState().nextStep()
     expect(useSolverStore.getState().currentPuzzle.rows).toBe(4)
     useSolverStore.getState().importFromUrl(SAMPLE_URL, 'slitherlink')
@@ -443,7 +454,9 @@ describe('solver puzzle loading', () => {
     const afterStep = useSolverStore.getState()
     expect(afterStep.steps[0]?.ruleName).toBe('White Pearl Rule')
     expect(afterStep.highlightedLines.length).toBeGreaterThan(0)
-    expect(afterStep.steps[0]?.diffs.some((diff) => diff.kind === 'line')).toBe(true)
+    expect(afterStep.steps[0]?.diffs.some((diff) => diff.kind === 'line')).toBe(
+      true,
+    )
   })
 })
 
@@ -465,7 +478,7 @@ describe('solver terminal reports', () => {
   })
 
   it('writes a terminal report when nextStep finds no available rule', async () => {
-    await useSolverStore.getState().solveAll(100)
+    await useSolverStore.getState().solveAll()
     const terminalState = useSolverStore.getState()
     useSolverStore.setState((state) => ({ ...state, terminalReport: null }))
 
@@ -475,7 +488,9 @@ describe('solver terminal reports', () => {
       status: 'solved',
       stepCount: terminalState.pointer,
     })
-    expect(useSolverStore.getState().terminalReport?.totalDurationMs).toBeGreaterThanOrEqual(0)
+    expect(
+      useSolverStore.getState().terminalReport?.totalDurationMs,
+    ).toBeGreaterThanOrEqual(0)
   })
 
   it('clears affected highlights when terminal report is solved', async () => {
@@ -494,7 +509,7 @@ describe('solver terminal reports', () => {
       highlightedEdges: [highlightedEdge],
       terminalReport: null,
     }))
-    await useSolverStore.getState().solveAll(100)
+    await useSolverStore.getState().solveAll()
     expect(useSolverStore.getState().terminalReport?.status).toBe('solved')
     useSolverStore.setState((state) => ({
       ...state,
@@ -528,7 +543,7 @@ describe('solver terminal reports', () => {
       highlightedEdges: [highlightedEdge],
       terminalReport: null,
     }))
-    await useSolverStore.getState().solveAll(100)
+    await useSolverStore.getState().solveAll()
     expect(useSolverStore.getState().terminalReport?.status).toBe('stalled')
     useSolverStore.setState((state) => ({
       ...state,
@@ -541,23 +556,29 @@ describe('solver terminal reports', () => {
     useSolverStore.getState().nextStep()
 
     expect(useSolverStore.getState().terminalReport?.status).toBe('stalled')
-    expect(useSolverStore.getState().highlightedCells).toEqual([highlightedCell])
-    expect(useSolverStore.getState().highlightedColorCells).toEqual([highlightedCell])
-    expect(useSolverStore.getState().highlightedEdges).toEqual([highlightedEdge])
+    expect(useSolverStore.getState().highlightedCells).toEqual([
+      highlightedCell,
+    ])
+    expect(useSolverStore.getState().highlightedColorCells).toEqual([
+      highlightedCell,
+    ])
+    expect(useSolverStore.getState().highlightedEdges).toEqual([
+      highlightedEdge,
+    ])
   })
 
   it('writes a terminal report when solveAll reaches no progress', async () => {
-    const pending = useSolverStore.getState().solveAll(100)
-    expect(useSolverStore.getState().solveProgress).toEqual({ current: 0, total: 100 })
+    const pending = useSolverStore.getState().solveAll()
     await pending
 
     expect(useSolverStore.getState().terminalReport).toMatchObject({
       status: 'solved',
       stepCount: useSolverStore.getState().pointer,
     })
-    expect(useSolverStore.getState().terminalReport?.totalDurationMs).toBeGreaterThanOrEqual(0)
+    expect(
+      useSolverStore.getState().terminalReport?.totalDurationMs,
+    ).toBeGreaterThanOrEqual(0)
     expect(useSolverStore.getState().isRunning).toBe(false)
-    expect(useSolverStore.getState().solveProgress).toBeNull()
   })
 
   it('writes a Masyu terminal report when nextStep finds no available rule', () => {
@@ -627,10 +648,12 @@ describe('solver terminal reports', () => {
     useSolverStore.getState().nextStep()
 
     expect(useSolverStore.getState().terminalReport?.status).toBe('stalled')
-    expect(useSolverStore.getState().highlightedLines).toEqual([highlightedLine])
+    expect(useSolverStore.getState().highlightedLines).toEqual([
+      highlightedLine,
+    ])
   })
 
-  it('clears terminal report when moving back in the timeline', () => {
+  it('keeps terminal report when moving back in the timeline', () => {
     const step: RuleStep = {
       id: 'step-1',
       ruleId: 'test-rule',
@@ -659,34 +682,40 @@ describe('solver terminal reports', () => {
       steps: [step],
       pointer: 1,
       terminalReport: mockTerminalReport,
-      solveProgress: null,
     }))
 
     useSolverStore.getState().prevStep()
 
-    expect(useSolverStore.getState().terminalReport).toBeNull()
+    expect(useSolverStore.getState().terminalReport).toBe(mockTerminalReport)
   })
 
   it('clears terminal report when resetting, importing, or loading a puzzle', () => {
-    useSolverStore.setState((state) => ({ ...state, terminalReport: mockTerminalReport }))
-    useSolverStore.getState().resetTimeline()
+    useSolverStore.setState((state) => ({
+      ...state,
+      terminalReport: mockTerminalReport,
+    }))
+    useSolverStore.getState().loadDefaultPuzzle()
     expect(useSolverStore.getState().terminalReport).toBeNull()
 
-    useSolverStore.setState((state) => ({ ...state, terminalReport: mockTerminalReport }))
+    useSolverStore.setState((state) => ({
+      ...state,
+      terminalReport: mockTerminalReport,
+    }))
     useSolverStore.getState().importFromUrl(SAMPLE_URL, 'slitherlink')
     expect(useSolverStore.getState().terminalReport).toBeNull()
 
-    useSolverStore.setState((state) => ({ ...state, terminalReport: mockTerminalReport }))
-    useSolverStore.getState().loadPuzzle(createSlitherPuzzle(5, 5), { pluginId: 'slitherlink' })
+    useSolverStore.setState((state) => ({
+      ...state,
+      terminalReport: mockTerminalReport,
+    }))
+    useSolverStore
+      .getState()
+      .loadPuzzle(createSlitherPuzzle(5, 5), { pluginId: 'slitherlink' })
     expect(useSolverStore.getState().terminalReport).toBeNull()
   })
 
   it('sums only provided active step durations and treats missing durations as zero', () => {
-    const steps = [
-      { durationMs: 10 },
-      {},
-      { durationMs: 2.5 },
-    ] as RuleStep[]
+    const steps = [{ durationMs: 10 }, {}, { durationMs: 2.5 }] as RuleStep[]
 
     expect(sumRuleStepDurationMs(steps)).toBe(12.5)
   })
@@ -748,15 +777,21 @@ describe('solver store cell color replay', () => {
 
     useSolverStore.getState().nextStep()
 
-    expect(useSolverStore.getState().currentPuzzle.cells[colorCell]?.fill).toBe('green')
+    expect(useSolverStore.getState().currentPuzzle.cells[colorCell]?.fill).toBe(
+      'green',
+    )
     expect(useSolverStore.getState().highlightedColorCells).toEqual([colorCell])
 
     useSolverStore.getState().prevStep()
-    expect(useSolverStore.getState().currentPuzzle.cells[colorCell]?.fill).toBeUndefined()
+    expect(
+      useSolverStore.getState().currentPuzzle.cells[colorCell]?.fill,
+    ).toBeUndefined()
     expect(useSolverStore.getState().highlightedColorCells).toEqual([])
 
     useSolverStore.getState().nextStep()
-    expect(useSolverStore.getState().currentPuzzle.cells[colorCell]?.fill).toBe('green')
+    expect(useSolverStore.getState().currentPuzzle.cells[colorCell]?.fill).toBe(
+      'green',
+    )
     expect(useSolverStore.getState().highlightedColorCells).toEqual([colorCell])
 
     useSolverStore.setState((prev) => ({ ...prev, nextStep: originalNextStep }))
@@ -785,7 +820,9 @@ describe('solver store cell color replay', () => {
     expect(state.currentPuzzle.tiles).toEqual(puzzle.tiles)
     state.prevStep()
     expect(useSolverStore.getState().highlightedColorTiles).toEqual([])
-    expect(useSolverStore.getState().currentPuzzle.lines[opening].mark).toBe('unknown')
+    expect(useSolverStore.getState().currentPuzzle.lines[opening].mark).toBe(
+      'unknown',
+    )
   })
 
   it('replays tile fill diffs and tracks highlightedColorTiles', () => {
@@ -827,11 +864,15 @@ describe('solver store cell color replay', () => {
 
     useSolverStore.getState().goToStep(1)
 
-    expect(useSolverStore.getState().currentPuzzle.tiles[colorTile]?.fill).toBe('green')
+    expect(useSolverStore.getState().currentPuzzle.tiles[colorTile]?.fill).toBe(
+      'green',
+    )
     expect(useSolverStore.getState().highlightedColorTiles).toEqual([colorTile])
 
     useSolverStore.getState().goToStep(0)
-    expect(useSolverStore.getState().currentPuzzle.tiles[colorTile]?.fill).toBeUndefined()
+    expect(
+      useSolverStore.getState().currentPuzzle.tiles[colorTile]?.fill,
+    ).toBeUndefined()
     expect(useSolverStore.getState().highlightedColorTiles).toEqual([])
   })
 })

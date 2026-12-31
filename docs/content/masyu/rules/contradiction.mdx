@@ -1,0 +1,13 @@
+## What it does
+
+Cross out an impossible exit from a black pearl or an open end of a path. At a white pearl, ruling out one straight direction forces the other.
+
+## When it triggers
+
+Try one undecided continuation on a copy of the board. Follow its forced consequences. For example, leaving a black pearl requires one more straight segment beyond the first. If that extension cuts off a required path, the exit is impossible.
+
+## Why it works
+
+Every valid loop using that exit would also have to satisfy each forced consequence. A contradiction therefore rules out the exit. A white pearl has only two possible axes, so excluding one leaves exactly one.
+
+Use **Inspect branches** to compare the trial with the forced conclusion. Reaching the trial limit alone proves nothing.

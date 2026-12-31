@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { applyRuleDiffs } from '../../domain/rules/engine'
 import { CanvasBoard } from '../board/CanvasBoard'
 import type { DisplaySettings } from '../solver/solverStore'
@@ -75,24 +75,6 @@ const RuleExampleCase = ({
 
 export const RuleExample = ({ cases }: RuleExampleData) => {
   const [view, setView] = useState<View>('before')
-  const [isPlaying, setIsPlaying] = useState(false)
-
-  const selectView = (nextView: View) => {
-    setIsPlaying(false)
-    setView(nextView)
-  }
-
-  useEffect(() => {
-    if (!isPlaying) {
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setView('after')
-      setIsPlaying(false)
-    }, 700)
-    return () => window.clearTimeout(timer)
-  }, [isPlaying])
-
   return (
     <section className="rule-example" aria-label="Rule example">
       <div className="rule-example-toolbar">
@@ -100,28 +82,18 @@ export const RuleExample = ({ cases }: RuleExampleData) => {
           <button
             type="button"
             data-active={view === 'before'}
-            onClick={() => selectView('before')}
+            onClick={() => setView('before')}
           >
             Before
           </button>
           <button
             type="button"
             data-active={view === 'after'}
-            onClick={() => selectView('after')}
+            onClick={() => setView('after')}
           >
             After
           </button>
         </div>
-        <button
-          type="button"
-          disabled={isPlaying}
-          onClick={() => {
-            setView('before')
-            setIsPlaying(true)
-          }}
-        >
-          {isPlaying ? 'Playing...' : 'Play deduction'}
-        </button>
       </div>
       <div className="rule-example-cases">
         {cases.map((exampleCase) => (

@@ -42,3 +42,14 @@ describe('ruleDocRegistry', () => {
     ])
   })
 })
+it('maps three Masyu probes to one article and leaves missing techniques unlinked', () => {
+  const article = getRuleDocEntry('masyu', 'masyu-black-pearl-strong-inference')
+  expect(article?.title).toBe('Reasoning by contradiction')
+  expect(getRuleDocEntry('masyu', 'masyu-white-pearl-strong-inference')).toBe(
+    article,
+  )
+  expect(
+    getRuleDocEntry('masyu', 'masyu-line-component-endpoint-strong-inference'),
+  ).toBe(article)
+  expect(getRuleDocEntry('masyu', 'masyu-cut-parity')).toBeUndefined()
+})

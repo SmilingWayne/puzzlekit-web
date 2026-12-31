@@ -9,7 +9,7 @@ Masyu is a first-class puzzle family with:
 - puzz.link-compatible import/export for `masyu`, `mashu`, and `pearl` URLs.
 - Penpa+ import.
 - Solver rendering, replay, explanations, stats, legend/help content, and completion analysis.
-- Editor support for blank custom grids, URL import, black/white pearl placement, and load-to-solver flow.
+- External puzzle creation through [puzz.link](https://puzz.link/p?mashu).
 - Deterministic rules plus bounded strong-inference rules with branch replay and contradiction focus.
 - Tile-color topology support for inside/outside reasoning.
 
@@ -69,7 +69,7 @@ Use these files first:
 - Candidate bridge and pruning rules: `src/domain/rules/masyu/rules/bridges.ts`, `src/domain/rules/masyu/rules/candidates.ts`
 - Lookahead helpers: `src/domain/rules/masyu/rules/lookahead*.ts`
 - Masyu parser/exporter: `src/domain/parsers/puzzlink/masyuPuzzlink.ts`, `src/domain/parsers/penpa/index.ts`
-- Masyu editor: `src/features/editor/MasyuEditorBoard.tsx`, `src/features/editor/editorStore.ts`
+- URL detection and import: `src/domain/parsers/detect.ts`, `src/features/solver/PuzzleTools.tsx`
 - Tests: `src/domain/rules/masyu/tests/`, `src/domain/rules/masyu/completion.test.ts`, `src/domain/ir/masyu.test.ts`, parser tests
 
 Replay and rendering plumbing:
@@ -79,6 +79,10 @@ Replay and rendering plumbing:
 - Solver timeline/checkpoints: `src/features/solver/solverStore.ts`
 - Board rendering: `src/features/board/CanvasBoard.tsx`
 - Strong-inference inspection: `src/features/explanation/BranchInspector.tsx`
+
+Trial branches and zero-trial forced conclusions share the Solver board and player.
+Keep cut parity boundary highlights distinct from tile assignments. The three
+strong rules share a contradiction lesson in Techniques.
 
 ## Development Direction
 

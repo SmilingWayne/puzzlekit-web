@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { puzzleRegistry } from '../../domain/plugins/registry'
-import type { PuzzleHelpExample, PuzzleHelpExampleEdge } from '../../domain/plugins/types'
+import type {
+  PuzzleHelpExample,
+  PuzzleHelpExampleEdge,
+} from '../../domain/plugins/types'
 
 type Props = {
   pluginId: string
@@ -18,7 +21,11 @@ const edgeKey = (edge: PuzzleHelpExampleEdge['edge']): string => {
   return `${a[0]},${a[1]}-${b[0]},${b[1]}`
 }
 
-const PuzzleInfoExampleCanvas = ({ example }: { example: PuzzleHelpExample }) => {
+const PuzzleInfoExampleCanvas = ({
+  example,
+}: {
+  example: PuzzleHelpExample
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const edgeMarks = useMemo(
     () => new Map(example.edges.map((edge) => [edgeKey(edge.edge), edge.mark])),
@@ -36,7 +43,10 @@ const PuzzleInfoExampleCanvas = ({ example }: { example: PuzzleHelpExample }) =>
     canvas.height = EXAMPLE_HEIGHT
     const boardWidth = EXAMPLE_WIDTH - EXAMPLE_PADDING * 2
     const boardHeight = EXAMPLE_HEIGHT - EXAMPLE_PADDING * 2
-    const cellSize = Math.min(boardWidth / example.cols, boardHeight / example.rows)
+    const cellSize = Math.min(
+      boardWidth / example.cols,
+      boardHeight / example.rows,
+    )
     const gridWidth = cellSize * example.cols
     const gridHeight = cellSize * example.rows
     const offsetX = (EXAMPLE_WIDTH - gridWidth) / 2
@@ -110,7 +120,13 @@ const PuzzleInfoExampleCanvas = ({ example }: { example: PuzzleHelpExample }) =>
     for (let row = 0; row <= example.rows; row += 1) {
       for (let col = 0; col <= example.cols; col += 1) {
         ctx.beginPath()
-        ctx.arc(offsetX + col * cellSize, offsetY + row * cellSize, 1.8, 0, Math.PI * 2)
+        ctx.arc(
+          offsetX + col * cellSize,
+          offsetY + row * cellSize,
+          1.8,
+          0,
+          Math.PI * 2,
+        )
         ctx.fill()
       }
     }
@@ -132,7 +148,12 @@ const PuzzleInfoExampleCanvas = ({ example }: { example: PuzzleHelpExample }) =>
   )
 }
 
-export const PuzzleInfoButton = ({ pluginId, isOpen, onToggle, onClose }: Props) => {
+export const PuzzleInfoButton = ({
+  pluginId,
+  isOpen,
+  onToggle,
+  onClose,
+}: Props) => {
   const plugin = puzzleRegistry.get(pluginId)
   const help = plugin?.help
   const titleId = `${pluginId}-puzzle-info-title`
@@ -164,7 +185,7 @@ export const PuzzleInfoButton = ({ pluginId, isOpen, onToggle, onClose }: Props)
         data-active={isOpen}
         onClick={onToggle}
       >
-        ?
+        Rules
       </button>
       {isOpen ? (
         <section

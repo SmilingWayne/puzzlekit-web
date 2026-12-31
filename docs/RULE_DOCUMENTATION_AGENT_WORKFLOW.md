@@ -5,6 +5,14 @@ designed for AI agents that must read the production implementation, explain the
 deduction accurately, and add an in-app rule page without changing solver
 behavior.
 
+## Selection
+
+Publish a technique when a player can learn a useful deduction from it.
+Multiple rules can share a lesson through the puzzle-scoped aliases in
+`ruleDocRegistry.tsx`. Keep internal rule coverage independent of the public
+index. A rule without a lesson still needs a clear step message. Its old link
+falls back to the puzzle overview.
+
 ## Goal
 
 For each selected rule, produce documentation that lets a player answer three
@@ -272,10 +280,9 @@ A typical multi-case registration looks like:
 `RuleExample` owns the complete example group's shared interaction:
 
 - One shared `view` switches every case between Before and After.
-- One shared playback timer moves every case from Before to After.
-- One shared `Before / After / Play deduction` toolbar is rendered for the
+- One shared `Before / After` toolbar is rendered for the
   complete group.
-- Manual Before or After selection cancels active playback.
+- The selected state persists until the reader changes it.
 
 The internal `RuleExampleCase` component owns one `<figure>`:
 
@@ -326,7 +333,7 @@ Before finishing, verify:
   overlays.
 - Multi-case examples use independent cases with stable IDs, short titles,
   similarly sized boards, and preferably an even case count.
-- All cases share exactly one Before, one After, and one Play deduction control.
+- All cases share one manual Before / After pair. No timer changes the example.
 - Every case Canvas has a unique accessible label.
 - Strong-inference rules have no Canvas example, without exception.
 - Strong-inference and deferred examples are explicitly reported to the author.

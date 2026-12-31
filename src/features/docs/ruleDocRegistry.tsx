@@ -1,3 +1,4 @@
+import Contradiction from '../../../docs/content/masyu/rules/contradiction.mdx'
 import type { ComponentType } from 'react'
 import BlackPearlRuleDoc from '../../../docs/content/masyu/rules/black-pearl-rule.mdx'
 import WhitePearlRuleDoc from '../../../docs/content/masyu/rules/white-pearl-rule.mdx'
@@ -28,7 +29,6 @@ import VertexCandidateEdgePruningRuleDoc from '../../../docs/content/slitherlink
 import VertexDegreeRuleDoc from '../../../docs/content/slitherlink/rules/vertex-degree.mdx'
 import { puzzleRegistry } from '../../domain/plugins/registry'
 import type { Rule } from '../../domain/rules/types'
-import { DraftRuleContent } from './DraftRuleContent'
 import { ruleExamples, type RuleExampleData } from './ruleExamples'
 
 export type RuleDocStatus = 'documented' | 'draft' | 'missing'
@@ -48,6 +48,11 @@ const documentedContent: Record<
   string,
   { content: ComponentType; summary: string }
 > = {
+  'masyu:masyu-black-pearl-strong-inference': {
+    content: Contradiction,
+    summary:
+      'Test a continuation and rule it out when it leads to a contradiction.',
+  },
   'masyu:white-pearl-rule': {
     content: WhitePearlRuleDoc,
     summary:
@@ -221,31 +226,40 @@ const getCategory = (rule: Rule): string => {
 export const getRuleDocPath = (puzzleId: string, ruleId: string): string =>
   `/docs/${encodeURIComponent(puzzleId)}/rules/${encodeURIComponent(ruleId)}`
 
-export const ruleDocEntries: RuleDocEntry[] = puzzleRegistry
-  .all()
-  .flatMap((plugin) =>
-    plugin.getRules().map((rule) => {
-      const key = `${plugin.id}:${rule.id}`
-      const documented = documentedContent[key]
-      return {
-        puzzleId: plugin.id,
-        ruleId: rule.id,
-        title: rule.name,
-        summary:
-          documented?.summary ??
-          'A registered PuzzleKit solver technique. Detailed documentation is being prepared.',
-        category: getCategory(rule),
-        content: documented?.content ?? DraftRuleContent,
-        status: documented ? 'documented' : 'draft',
-        example: ruleExamples[key],
-      } satisfies RuleDocEntry
-    }),
-  )
+export const ruleDocEntries = puzzleRegistry.all().flatMap((plugin) =>
+  plugin.getRules().map((rule) => {
+    const key = `${plugin.id}:${rule.id}`
+    const documented = documentedContent[key]
+    return {
+      puzzleId: plugin.id,
+      ruleId: rule.id,
+      title:
+        documented?.content === Contradiction
+          ? 'Reasoning by contradiction'
+          : rule.name,
+      summary: documented?.summary ?? '',
+      category: getCategory(rule),
+      content: documented?.content,
+      status: documented ? ('documented' as const) : ('draft' as const),
+      example: ruleExamples[key],
+    }
+  }),
+)
 
-export const getRuleDocEntry = (
-  puzzleId: string,
-  ruleId: string,
-): RuleDocEntry | undefined =>
-  ruleDocEntries.find(
-    (entry) => entry.puzzleId === puzzleId && entry.ruleId === ruleId,
+// Production coverage remains independently auditable. Only published articles
+// appear in navigation, and multiple production rules can share one destination.
+export const techniques: RuleDocEntry[] = ruleDocEntries.filter(
+  (entry) => entry.status === 'documented',
+)
+const aliases: Record<string, string> = {
+  'masyu:masyu-white-pearl-strong-inference':
+    'masyu-black-pearl-strong-inference',
+  'masyu:masyu-line-component-endpoint-strong-inference':
+    'masyu-black-pearl-strong-inference',
+}
+export function getRuleDocEntry(puzzleId: string, ruleId: string) {
+  const target = aliases[puzzleId + ':' + ruleId] ?? ruleId
+  return techniques.find(
+    (entry) => entry.puzzleId === puzzleId && entry.ruleId === target,
   )
+}

@@ -1,4 +1,7 @@
-import { decodeSlitherFromPuzzlink, encodeSlitherToPuzzlink } from '../parsers/puzzlink'
+import {
+  decodeSlitherFromPuzzlink,
+  encodeSlitherToPuzzlink,
+} from '../parsers/puzzlink'
 import { decodeSlitherFromPenpa } from '../parsers/penpa'
 import { slitherRules } from '../rules/slither/rules'
 import type { PuzzleIR } from '../ir/types'
@@ -17,8 +20,11 @@ const parseSlitherInput = (input: string) => {
       return decodeSlitherFromPenpa(input)
     } catch (penpaError) {
       const puzzlinkMessage =
-        puzzlinkError instanceof Error ? puzzlinkError.message : String(puzzlinkError)
-      const penpaMessage = penpaError instanceof Error ? penpaError.message : String(penpaError)
+        puzzlinkError instanceof Error
+          ? puzzlinkError.message
+          : String(puzzlinkError)
+      const penpaMessage =
+        penpaError instanceof Error ? penpaError.message : String(penpaError)
       throw new Error(
         `Unsupported Slitherlink URL. Paste a puzz.link, pzplus.tck.mn, pzprxs.vercel.app, pzv.jp, or Penpa+ Slitherlink URL. puzz.link-compatible: ${puzzlinkMessage} Penpa+: ${penpaMessage}`,
       )
@@ -60,30 +66,174 @@ const slitherHelp: PuzzleHelpContent = {
         { row: 2, col: 1, value: 3 },
       ],
       edges: [
-        { edge: [[0, 0], [0, 1]], mark: 'blank' },
-        { edge: [[0, 1], [0, 2]], mark: 'line' },
-        { edge: [[0, 2], [0, 3]], mark: 'blank' },
-        { edge: [[1, 0], [1, 1]], mark: 'line' },
-        { edge: [[1, 1], [1, 2]], mark: 'blank' },
-        { edge: [[1, 2], [1, 3]], mark: 'line' },
-        { edge: [[2, 0], [2, 1]], mark: 'line' },
-        { edge: [[2, 1], [2, 2]], mark: 'blank' },
-        { edge: [[2, 2], [2, 3]], mark: 'line' },
-        { edge: [[3, 0], [3, 1]], mark: 'blank' },
-        { edge: [[3, 1], [3, 2]], mark: 'line' },
-        { edge: [[3, 2], [3, 3]], mark: 'blank' },
-        { edge: [[0, 0], [1, 0]], mark: 'blank' },
-        { edge: [[0, 1], [1, 1]], mark: 'line' },
-        { edge: [[0, 2], [1, 2]], mark: 'line' },
-        { edge: [[0, 3], [1, 3]], mark: 'blank' },
-        { edge: [[1, 0], [2, 0]], mark: 'line' },
-        { edge: [[1, 1], [2, 1]], mark: 'blank' },
-        { edge: [[1, 2], [2, 2]], mark: 'blank' },
-        { edge: [[1, 3], [2, 3]], mark: 'line' },
-        { edge: [[2, 0], [3, 0]], mark: 'blank' },
-        { edge: [[2, 1], [3, 1]], mark: 'line' },
-        { edge: [[2, 2], [3, 2]], mark: 'line' },
-        { edge: [[2, 3], [3, 3]], mark: 'blank' },
+        {
+          edge: [
+            [0, 0],
+            [0, 1],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [0, 1],
+            [0, 2],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [0, 2],
+            [0, 3],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [1, 0],
+            [1, 1],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [1, 1],
+            [1, 2],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [1, 2],
+            [1, 3],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [2, 0],
+            [2, 1],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [2, 1],
+            [2, 2],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [2, 2],
+            [2, 3],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [3, 0],
+            [3, 1],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [3, 1],
+            [3, 2],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [3, 2],
+            [3, 3],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [0, 0],
+            [1, 0],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [0, 1],
+            [1, 1],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [0, 2],
+            [1, 2],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [0, 3],
+            [1, 3],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [1, 0],
+            [2, 0],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [1, 1],
+            [2, 1],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [1, 2],
+            [2, 2],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [1, 3],
+            [2, 3],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [2, 0],
+            [3, 0],
+          ],
+          mark: 'blank',
+        },
+        {
+          edge: [
+            [2, 1],
+            [3, 1],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [2, 2],
+            [3, 2],
+          ],
+          mark: 'line',
+        },
+        {
+          edge: [
+            [2, 3],
+            [3, 3],
+          ],
+          mark: 'blank',
+        },
       ],
     },
   },
@@ -93,37 +243,59 @@ const slitherLegend: PuzzleLegendContent = {
   title: 'Slitherlink Legend',
   items: [
     {
-      label: 'Only One',
-      description: 'Two edges in this sector can and will ONLY have ONE connected.',
+      label: 'Exactly one',
+      description: 'One of the two edges must carry a line.',
       example: {
         rows: 3,
         cols: 3,
         clues: [{ row: 1, col: 1, value: 3 }],
         edges: [
-          { edge: [[2, 1], [2, 2]], mark: 'line' },
-          { edge: [[1, 2], [2, 2]], mark: 'line' },
+          {
+            edge: [
+              [2, 1],
+              [2, 2],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [1, 2],
+              [2, 2],
+            ],
+            mark: 'line',
+          },
         ],
         sectors: [{ row: 1, col: 1, corner: 'nw', kind: 'onlyOne' }],
       },
     },
     {
-      label: 'NOT ONE',
-      description:
-        'Two edges in this sector cannot have exactly one connected; they must have ZERO or TWO connected.',
+      label: 'Zero or two',
+      description: 'Both edges must have the same state.',
       example: {
         rows: 3,
         cols: 3,
         edges: [
-          { edge: [[1, 1], [2, 1]], mark: 'blank' },
-          { edge: [[1, 1], [1, 2]], mark: 'blank' },
+          {
+            edge: [
+              [1, 1],
+              [2, 1],
+            ],
+            mark: 'blank',
+          },
+          {
+            edge: [
+              [1, 1],
+              [1, 2],
+            ],
+            mark: 'blank',
+          },
         ],
         sectors: [{ row: 0, col: 0, corner: 'se', kind: 'notOne' }],
       },
     },
     {
-      label: 'NOT ZERO',
-      description:
-        'Two edges in this sector cannot have ZERO connected; they must have ONE or TWO connected.',
+      label: 'At least one',
+      description: 'One or both edges must carry a line.',
       example: {
         rows: 3,
         cols: 3,
@@ -137,34 +309,71 @@ const slitherLegend: PuzzleLegendContent = {
       },
     },
     {
-      label: 'NOT TWO',
-      description:
-        'Two edges in this sector cannot both be connected; they must have ZERO or ONE connected.',
+      label: 'At most one',
+      description: 'At least one edge must be blank.',
       example: {
         rows: 3,
         cols: 3,
-        edges: [{ edge: [[1, 2], [2, 2]], mark: 'blank' }],
+        edges: [
+          {
+            edge: [
+              [1, 2],
+              [2, 2],
+            ],
+            mark: 'blank',
+          },
+        ],
         sectors: [{ row: 1, col: 1, corner: 'se', kind: 'notTwo' }],
       },
     },
     {
-      label: 'YELLOW',
+      label: 'Outside',
       description: 'This YELLOW cell is outside the final loop.',
       example: {
         rows: 3,
         cols: 3,
         filledCells: [{ row: 0, col: 1, fill: 'yellow' }],
         edges: [
-          { edge: [[0, 0], [0, 1]], mark: 'line' },
-          { edge: [[0, 1], [1, 1]], mark: 'line' },
-          { edge: [[1, 1], [1, 2]], mark: 'line' },
-          { edge: [[0, 2], [1, 2]], mark: 'line' },
-          { edge: [[0, 2], [0, 3]], mark: 'line' },
+          {
+            edge: [
+              [0, 0],
+              [0, 1],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [0, 1],
+              [1, 1],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [1, 1],
+              [1, 2],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [0, 2],
+              [1, 2],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [0, 2],
+              [0, 3],
+            ],
+            mark: 'line',
+          },
         ],
       },
     },
     {
-      label: 'GREEN',
+      label: 'Inside',
       description: 'These GREEN cells are inside the final loop.',
       example: {
         rows: 3,
@@ -183,18 +392,90 @@ const slitherLegend: PuzzleLegendContent = {
           { row: 2, col: 1, fill: 'green' },
         ],
         edges: [
-          { edge: [[0, 1], [0, 2]], mark: 'line' },
-          { edge: [[0, 1], [1, 1]], mark: 'line' },
-          { edge: [[0, 2], [1, 2]], mark: 'line' },
-          { edge: [[1, 0], [1, 1]], mark: 'line' },
-          { edge: [[1, 0], [2, 0]], mark: 'line' },
-          { edge: [[1, 2], [1, 3]], mark: 'line' },
-          { edge: [[1, 3], [2, 3]], mark: 'line' },
-          { edge: [[2, 0], [2, 1]], mark: 'line' },
-          { edge: [[2, 1], [3, 1]], mark: 'line' },
-          { edge: [[2, 2], [2, 3]], mark: 'line' },
-          { edge: [[2, 2], [3, 2]], mark: 'line' },
-          { edge: [[3, 1], [3, 2]], mark: 'line' },
+          {
+            edge: [
+              [0, 1],
+              [0, 2],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [0, 1],
+              [1, 1],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [0, 2],
+              [1, 2],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [1, 0],
+              [1, 1],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [1, 0],
+              [2, 0],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [1, 2],
+              [1, 3],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [1, 3],
+              [2, 3],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [2, 0],
+              [2, 1],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [2, 1],
+              [3, 1],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [2, 2],
+              [2, 3],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [2, 2],
+              [3, 2],
+            ],
+            mark: 'line',
+          },
+          {
+            edge: [
+              [3, 1],
+              [3, 2],
+            ],
+            mark: 'line',
+          },
         ],
       },
     },
@@ -223,7 +504,10 @@ export const getSlitherStats = (puzzle: PuzzleIR): PuzzleStatsContent => {
     }
     numberedCellCount += 1
     if (clueCounts.has(cell.clue.value)) {
-      clueCounts.set(cell.clue.value, (clueCounts.get(cell.clue.value) ?? 0) + 1)
+      clueCounts.set(
+        cell.clue.value,
+        (clueCounts.get(cell.clue.value) ?? 0) + 1,
+      )
     }
   })
 
@@ -293,10 +577,22 @@ export const slitherPlugin: PuzzlePlugin = {
   help: slitherHelp,
   legend: slitherLegend,
   displayOptions: [
-    { id: 'showCoordinates', label: 'Show Coordinates', enabledByDefault: false },
+    {
+      id: 'showCoordinates',
+      label: 'Show Coordinates',
+      enabledByDefault: false,
+    },
     { id: 'showCellColors', label: 'Show Cell Colors', enabledByDefault: true },
-    { id: 'showEdgeCrosses', label: 'Show Edge Crosses', enabledByDefault: true },
-    { id: 'showSectorMarks', label: 'Show Sector Marks', enabledByDefault: true },
+    {
+      id: 'showEdgeCrosses',
+      label: 'Show Edge Crosses',
+      enabledByDefault: true,
+    },
+    {
+      id: 'showSectorMarks',
+      label: 'Show Sector Marks',
+      enabledByDefault: true,
+    },
     { id: 'showVertices', label: 'Show Vertices', enabledByDefault: true },
     { id: 'showHighlights', label: 'Show Highlights', enabledByDefault: true },
     { id: 'showGridLabels', label: 'Show Grid Labels', enabledByDefault: true },

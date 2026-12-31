@@ -24,9 +24,7 @@ describe('RuleExample', () => {
     expect(container.querySelectorAll('canvas')).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'Before' })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'After' })).toHaveLength(1)
-    expect(
-      screen.getAllByRole('button', { name: 'Play deduction' }),
-    ).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Play deduction' })).toBeNull()
   })
 
   it('synchronizes multiple uniquely labelled cases', () => {
@@ -58,30 +56,16 @@ describe('RuleExample', () => {
     ).toHaveLength(2)
   })
 
-  it('plays every case and manual selection cancels playback', () => {
+  it('never changes the selected view on a timer', () => {
     vi.useFakeTimers()
     const { container } = render(
       <RuleExample cases={[createCase('first'), createCase('second')]} />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play deduction' }))
-    expect(screen.getByRole('button', { name: 'Playing...' })).toBeDisabled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Before' }))
-    expect(screen.getByRole('button', { name: 'Play deduction' })).toBeEnabled()
-    expect(
-      container.querySelectorAll('.rule-example-case[data-view="before"]'),
-    ).toHaveLength(2)
-
-    act(() => vi.advanceTimersByTime(700))
-    expect(
-      container.querySelectorAll('.rule-example-case[data-view="before"]'),
-    ).toHaveLength(2)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Play deduction' }))
-    act(() => vi.advanceTimersByTime(700))
-    expect(
-      container.querySelectorAll('.rule-example-case[data-view="after"]'),
-    ).toHaveLength(2)
+    act(() => vi.advanceTimersByTime(60000))
+    expect(container.querySelectorAll('[data-view="before"]')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'After' }))
+    act(() => vi.advanceTimersByTime(60000))
+    expect(container.querySelectorAll('[data-view="after"]')).toHaveLength(2)
   })
 })
