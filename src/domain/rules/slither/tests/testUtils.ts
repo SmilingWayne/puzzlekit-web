@@ -56,7 +56,7 @@ export function solveUntil(
     const { step, nextPuzzle } = runNextRule(puzzle, rules, n)
     if (!step) break
     puzzle = nextPuzzle
-    if (matches?.(step)) return { puzzle, step }
+    if (matches?.(step)) return { puzzle, step, stepNumber: n }
   }
-  return { puzzle, step: null }
+  return { puzzle, step: null, stepNumber: null }
 }

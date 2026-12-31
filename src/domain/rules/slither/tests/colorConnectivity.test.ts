@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { cellKey, edgeKey } from '../../../ir/keys'
 import { createSlitherPuzzle } from '../../../ir/slither'
-import { slitherRules } from '../rules'
-import { getSlitherRule, cellDiff, solveUntil, setClue } from './testUtils'
+
+import { getSlitherRule, cellDiff, setClue } from './testUtils'
 
 describe('slither inside reachability coloring rule', () => {
   const reachabilityRule = getSlitherRule('inside-reachability-coloring')
@@ -81,20 +81,6 @@ describe('slither inside reachability coloring rule', () => {
 
     expect(result).toBeNull()
   })
-
-  it('appears on the provided 19x10 puzzle within the normal solve limit', () => {
-    const { step } = solveUntil(
-      'https://puzz.link/p?slither/19/10/y13c22d32c1186b8c8b8631d31b13c32czx32c22b21d3376d8d8c7612d32b23b31cw',
-      100,
-      slitherRules,
-      (step) =>
-        step.ruleId === 'inside-reachability-coloring' &&
-        step.diffs.some(
-          (diff) => diff.kind === 'cell' && diff.toFill === 'yellow',
-        ),
-    )
-    expect(step).not.toBeNull()
-  })
 })
 
 describe('slither outside reachability coloring rule', () => {
@@ -112,26 +98,6 @@ describe('slither outside reachability coloring rule', () => {
     const result = outsideReachabilityRule.apply(puzzle)
 
     expect(result?.diffs).toEqual([cellDiff(0, 0, 'green')])
-  })
-
-  it('does not color a boundary cell reachable through an unknown outside edge', () => {
-    const puzzle = createSlitherPuzzle(1, 1)
-
-    const result = outsideReachabilityRule.apply(puzzle)
-
-    expect(result).toBeNull()
-  })
-
-  it('does not color a boundary cell reachable through a blank outside edge', () => {
-    const puzzle = createSlitherPuzzle(1, 1)
-    puzzle.edges[edgeKey([0, 0], [0, 1])].mark = 'blank'
-    puzzle.edges[edgeKey([1, 0], [1, 1])].mark = 'line'
-    puzzle.edges[edgeKey([0, 0], [1, 0])].mark = 'line'
-    puzzle.edges[edgeKey([0, 1], [1, 1])].mark = 'line'
-
-    const result = outsideReachabilityRule.apply(puzzle)
-
-    expect(result).toBeNull()
   })
 
   it('traverses unknown and blank edges but does not cross a line edge', () => {

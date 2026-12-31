@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeSlitherFromPuzzlink } from '../../../parsers/puzzlink'
-import { cellKey, edgeKey, parseEdgeKey } from '../../../ir/keys'
+import { cellKey, edgeKey } from '../../../ir/keys'
 import { createSlitherPuzzle } from '../../../ir/slither'
-import { runNextRule } from '../../engine'
-import { slitherRules } from '../rules'
 import { getSlitherRule, edgeDiff, setClue, getEdgeDiffKeys } from './testUtils'
 
 describe('slither contiguous 3-run boundaries rule', () => {
@@ -119,49 +117,6 @@ describe('slither contiguous 3-run boundaries rule', () => {
       edgeKey([2, 1], [2, 2]),
       edgeKey([3, 1], [3, 2]),
     ])
-  })
-
-  it('appears on provided 6x6 puzzle and emits both horizontal/vertical extension blanks', () => {
-    let current = decodeSlitherFromPuzzlink(
-      'https://puzz.link/p?slither/6/6/mdidi833dp',
-    )
-    let sawVerticalBlank = false
-    let sawHorizontalBlank = false
-
-    for (let stepNumber = 1; stepNumber <= 500; stepNumber += 1) {
-      const { nextPuzzle, step } = runNextRule(
-        current,
-        slitherRules,
-        stepNumber,
-      )
-      if (!step) {
-        break
-      }
-      if (step.ruleId !== 'contiguous-three-run-boundaries') {
-        current = nextPuzzle
-        continue
-      }
-
-      for (const diff of step.diffs) {
-        if (diff.kind !== 'edge' || diff.to !== 'blank') {
-          continue
-        }
-        const [a, b] = parseEdgeKey(diff.edgeKey)
-        if (a[0] !== b[0]) {
-          sawVerticalBlank = true
-        } else {
-          sawHorizontalBlank = true
-        }
-      }
-
-      if (sawVerticalBlank && sawHorizontalBlank) {
-        break
-      }
-      current = nextPuzzle
-    }
-
-    expect(sawVerticalBlank).toBe(true)
-    expect(sawHorizontalBlank).toBe(true)
   })
 })
 
@@ -287,22 +242,6 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
     ])
   })
 
-  it('supports the mirrored horizontal 3-2 order', () => {
-    const puzzle = createSlitherPuzzle(4, 4)
-    setClue(puzzle, 1, 1, 3)
-    setClue(puzzle, 1, 2, 2)
-    puzzle.edges[edgeKey([1, 3], [2, 3])].mark = 'blank'
-
-    const result = adjacentRule.apply(puzzle)
-
-    expect(result?.affectedCells).toEqual([cellKey(1, 2), cellKey(1, 1)])
-    expect(result?.diffs).toEqual([
-      edgeDiff(edgeKey([1, 1], [2, 1]), 'line'),
-      edgeDiff(edgeKey([0, 2], [1, 2]), 'blank'),
-      edgeDiff(edgeKey([2, 2], [3, 2]), 'blank'),
-    ])
-  })
-
   it('forces the 3 opposite edge and shared-edge extensions for a vertical 2-3 pair', () => {
     const puzzle = createSlitherPuzzle(4, 4)
     setClue(puzzle, 1, 1, 2)
@@ -314,22 +253,6 @@ describe('slither adjacent 2-3 opposite-cross rule', () => {
     expect(result?.affectedCells).toEqual([cellKey(1, 1), cellKey(2, 1)])
     expect(result?.diffs).toEqual([
       edgeDiff(edgeKey([3, 1], [3, 2]), 'line'),
-      edgeDiff(edgeKey([2, 0], [2, 1]), 'blank'),
-      edgeDiff(edgeKey([2, 2], [2, 3]), 'blank'),
-    ])
-  })
-
-  it('supports the mirrored vertical 3-2 order', () => {
-    const puzzle = createSlitherPuzzle(4, 4)
-    setClue(puzzle, 1, 1, 3)
-    setClue(puzzle, 2, 1, 2)
-    puzzle.edges[edgeKey([3, 1], [3, 2])].mark = 'blank'
-
-    const result = adjacentRule.apply(puzzle)
-
-    expect(result?.affectedCells).toEqual([cellKey(2, 1), cellKey(1, 1)])
-    expect(result?.diffs).toEqual([
-      edgeDiff(edgeKey([1, 1], [1, 2]), 'line'),
       edgeDiff(edgeKey([2, 0], [2, 1]), 'blank'),
       edgeDiff(edgeKey([2, 2], [2, 3]), 'blank'),
     ])

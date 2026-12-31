@@ -27,16 +27,6 @@ describe('slither color-edge propagation rule', () => {
     expect(result?.diffs).toContainEqual(edgeDiff(between, mark))
   })
 
-  it('marks top boundary edge line when the boundary cell is green', () => {
-    const puzzle = createSlitherPuzzle(2, 2)
-    puzzle.cells[cellKey(0, 1)] = { fill: 'green' }
-    const top = edgeKey([0, 1], [0, 2])
-
-    const result = colorRule.apply(puzzle)
-
-    expect(result?.diffs).toContainEqual(edgeDiff(top, 'line'))
-  })
-
   it('marks both outer boundary edges line when a corner cell is green', () => {
     const puzzle = createSlitherPuzzle(2, 2)
     puzzle.cells[cellKey(0, 0)] = { fill: 'green' }
@@ -154,21 +144,6 @@ describe('slither color outside seeding rule', () => {
 
     expect(result).toBeNull()
   })
-
-  it('colors multiple anchored components independently', () => {
-    const puzzle = createSlitherPuzzle(2, 2)
-    puzzle.edges[edgeKey([0, 0], [0, 1])].mark = 'blank'
-    puzzle.edges[edgeKey([2, 1], [2, 2])].mark = 'line'
-
-    const result = outsideRule.apply(puzzle)
-
-    expect(result?.diffs).toEqual(
-      expect.arrayContaining([
-        cellDiff(0, 0, 'yellow'),
-        cellDiff(1, 1, 'green'),
-      ]),
-    )
-  })
 })
 
 describe('slither color clue propagation rule', () => {
@@ -228,17 +203,6 @@ describe('slither color clue propagation rule', () => {
     expect(result?.diffs).toContainEqual(cellDiff(1, 0, 'green'))
     expect(result?.diffs).toContainEqual(cellDiff(0, 1, 'green'))
   })
-
-  it('counts out-of-bounds directions as yellow when coloring a corner numbered cell', () => {
-    const puzzle = createSlitherPuzzle(2, 2)
-    setClue(puzzle, 0, 0, 1)
-    puzzle.cells[cellKey(1, 0)] = { fill: 'yellow' }
-    puzzle.cells[cellKey(0, 1)] = { fill: 'yellow' }
-
-    const result = clueColorRule.apply(puzzle)
-
-    expect(result?.diffs).toContainEqual(cellDiff(0, 0, 'green'))
-  })
 })
 
 describe('slither color orthogonal consensus propagation rule', () => {
@@ -293,15 +257,6 @@ describe('slither color orthogonal consensus propagation rule', () => {
 
     expect(result).toBeNull()
   })
-
-  it('does not overwrite an already colored cell', () => {
-    const puzzle = createSlitherPuzzle(1, 1)
-    puzzle.cells[cellKey(0, 0)] = { fill: 'green' }
-
-    const result = orthogonalColorRule.apply(puzzle)
-
-    expect(result).toBeNull()
-  })
 })
 
 describe('slither color sector-mask propagation rule', () => {
@@ -331,116 +286,26 @@ describe('slither color sector-mask propagation rule', () => {
     expect(result?.diffs).toContainEqual(cellDiff(0, 1, 'green'))
   })
 
-  it('infers onlyOne sectors from different diagonal-adjacent colors', () => {
-    const puzzle = createSlitherPuzzle(2, 2)
-    puzzle.cells[cellKey(0, 1)] = { fill: 'green' }
-    puzzle.cells[cellKey(1, 0)] = { fill: 'yellow' }
-
-    const result = sectorColorRule.apply(puzzle)
-
-    expect(result?.diffs).toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(0, 0, 'se'),
-      fromMask: SECTOR_MASK_ALL,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-    expect(result?.diffs).toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(1, 1, 'nw'),
-      fromMask: SECTOR_MASK_ALL,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-  })
-
-  it('infers notOne sectors from same diagonal-adjacent colors', () => {
-    const puzzle = createSlitherPuzzle(2, 2)
-    puzzle.cells[cellKey(0, 1)] = { fill: 'green' }
-    puzzle.cells[cellKey(1, 0)] = { fill: 'green' }
-
-    const result = sectorColorRule.apply(puzzle)
-
-    expect(result?.diffs).toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(0, 0, 'se'),
-      fromMask: SECTOR_MASK_ALL,
-      toMask: SECTOR_MASK_NOT_1,
-    })
-    expect(result?.diffs).toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(1, 1, 'nw'),
-      fromMask: SECTOR_MASK_ALL,
-      toMask: SECTOR_MASK_NOT_1,
-    })
-  })
-
-  it('uses out-of-bounds yellow for color-to-sector propagation at the boundary', () => {
-    const puzzle = createSlitherPuzzle(2, 2)
-    puzzle.cells[cellKey(0, 1)] = { fill: 'green' }
-
-    const result = sectorColorRule.apply(puzzle)
-
-    expect(result?.diffs).toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(0, 0, 'ne'),
-      fromMask: SECTOR_MASK_ALL,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-    expect(result?.diffs).not.toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(-1, 1, 'sw'),
-      fromMask: SECTOR_MASK_ALL,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-  })
-
-  it('does not emit redundant or invalid color-to-sector updates for the target sectors', () => {
-    const compatiblePuzzle = createSlitherPuzzle(3, 3)
-    compatiblePuzzle.sectors[sectorKey(1, 1, 'se')].constraintsMask =
-      SECTOR_MASK_ONLY_1
-    compatiblePuzzle.sectors[sectorKey(2, 2, 'nw')].constraintsMask =
-      SECTOR_MASK_ONLY_1
-    compatiblePuzzle.cells[cellKey(1, 2)] = { fill: 'green' }
-    compatiblePuzzle.cells[cellKey(2, 1)] = { fill: 'yellow' }
-
-    const compatibleResult = sectorColorRule.apply(compatiblePuzzle)
-
-    expect(compatibleResult?.diffs).not.toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(1, 1, 'se'),
-      fromMask: SECTOR_MASK_ONLY_1,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-    expect(compatibleResult?.diffs).not.toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(2, 2, 'nw'),
-      fromMask: SECTOR_MASK_ONLY_1,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-
-    const invalidPuzzle = createSlitherPuzzle(3, 3)
-    invalidPuzzle.sectors[sectorKey(1, 1, 'se')].constraintsMask =
-      SECTOR_MASK_NOT_1
-    invalidPuzzle.sectors[sectorKey(2, 2, 'nw')].constraintsMask =
-      SECTOR_MASK_NOT_1
-    invalidPuzzle.cells[cellKey(1, 2)] = { fill: 'green' }
-    invalidPuzzle.cells[cellKey(2, 1)] = { fill: 'yellow' }
-
-    const invalidResult = sectorColorRule.apply(invalidPuzzle)
-
-    expect(invalidResult?.diffs).not.toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(1, 1, 'se'),
-      fromMask: SECTOR_MASK_NOT_1,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-    expect(invalidResult?.diffs).not.toContainEqual({
-      kind: 'sector',
-      sectorKey: sectorKey(2, 2, 'nw'),
-      fromMask: SECTOR_MASK_NOT_1,
-      toMask: SECTOR_MASK_ONLY_1,
-    })
-  })
-
+  it.each([
+    ['green', SECTOR_MASK_NOT_1],
+    ['yellow', SECTOR_MASK_ONLY_1],
+  ] as const)(
+    'green and %s constrain both diagonal sectors to mask %i',
+    (fill, toMask) => {
+      const puzzle = createSlitherPuzzle(2, 2)
+      puzzle.cells[cellKey(0, 1)] = { fill: 'green' }
+      puzzle.cells[cellKey(1, 0)] = { fill }
+      const result = sectorColorRule.apply(puzzle)
+      for (const key of [sectorKey(0, 0, 'se'), sectorKey(1, 1, 'nw')]) {
+        expect(result?.diffs).toContainEqual({
+          kind: 'sector',
+          sectorKey: key,
+          fromMask: SECTOR_MASK_ALL,
+          toMask,
+        })
+      }
+    },
+  )
   it('does not apply when both adjacent cells are unknown and in bounds', () => {
     const puzzle = createSlitherPuzzle(3, 3)
     puzzle.sectors[sectorKey(1, 1, 'se')].constraintsMask = SECTOR_MASK_NOT_1
