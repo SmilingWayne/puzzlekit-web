@@ -56,6 +56,19 @@ for (const host of hosts)
       await expect(page.locator('main')).toHaveText('Original board')
     })
   }
+test('launches long Yajilin strips with three-digit arrow counts', async ({
+  page,
+}) => {
+  const payload = 'yajilin/1000/2/-4100' + 'z'.repeat(76) + 'w'
+  await page.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<main>Original</main>' }),
+  )
+  await page.goto(hosts[0] + payload)
+  await page.addScriptTag({ content: script })
+  await expect(
+    page.getByRole('link', { name: 'Open in PuzzleKit' }),
+  ).toHaveAttribute('href', root + '?p=' + encodeURIComponent(payload))
+})
 test('rejects other origins, pages, variants and damaged bodies', async ({
   page,
 }) => {
@@ -80,6 +93,9 @@ test('rejects other origins, pages, variants and damaged bodies', async ({
       'yajilin/4/5/22202020hh',
       'yajilin/4/5/00s',
       'yajilin/4/5/60fs',
+      'yajilin/1000/11/' + 'z'.repeat(423) + 'b',
+      'yajilin/1001/2/' + 'z'.repeat(77),
+      'mashu/101/3/' + '0'.repeat(101),
       Y.slice(0, -1),
     ].map((v) => hosts[0] + v),
   ]) {
@@ -96,7 +112,7 @@ test('installation path serves userscript metadata and source', async ({
   expect(response.ok()).toBeTruthy()
   expect(await response.text()).toBe(script)
   expect(script.startsWith('// ==UserScript==')).toBe(true)
-  expect(script).toMatch(/@version\s+1\.1\.0/)
+  expect(script).toMatch(/@version\s+1\.2\.0/)
   expect(script.match(/@match/g)).toHaveLength(4)
   for (const key of ['updateURL', 'downloadURL'])
     expect(

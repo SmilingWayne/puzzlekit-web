@@ -1,94 +1,115 @@
 # Yajilin solver benchmark
 
-## Coverage
+## Population and independent checks
 
-The source is the Yajilin JSONL inventory at PuzzleKit Dataset revision
-`630633b`. The loader streams all 25,690 records, excluding six boards with
-a side outside 2–100 and five with a number but no direction. The remaining
-25,679 entries include rectangular boards, question marks and the optional
-`b` display flag. Regional and outside-only variants have different rules.
+This measures the **standard, unique-solution** puzzles in PuzzleKit Dataset
+revision `630633b`. Each inventory ID counts once. The inventory was also
+used to develop the rules, so the rate describes this collection.
 
-The default plugin uses six direct rules followed by bounded inference.
-Each trial can take 64 direct steps. Binary probes consider at most
-`clamp(floor(32000 / area), 8, 160)` candidates per invocation. When those
-make no progress, the same limit applies to arrow stretches. An arrow
-comparison requires a complete set of 2–8 placements and at most 12
-undecided cells. The [technique guide](techniques/yajilin.md) describes the
-reasoning and explains how to replay a proof.
+| Selection                                             |      Count |
+| ----------------------------------------------------- | ---------: |
+| Yajilin records                                       |     25,690 |
+| Excluded single row or column, so no loop is possible |          4 |
+| Excluded numbered clue without a direction            |          5 |
+| Checked offline with PuzzleKit 0.4.1 and cspuz        |     25,681 |
+| Excluded multiple solutions                           |         10 |
+| Excluded isolated ordinary cells or clues only        |         15 |
+| **Unique with a nonempty loop**                       | **25,656** |
 
-## Results
+There were no unclassified inputs. The 15 degenerate layouts have no
+adjacent pair of ordinary cells. Both cspuz and pzprjs accept an empty
+path there. The Web rules require an actual loop. Counting all 15 as
+failures would give 99.47% (25,534 / 25,671). The two legal strips
+of size 3 × 200 and 2 × 1,000 are included.
 
-On 2026-12-31 the default solver completed **24,540 of 25,679 puzzles
-(95.56%)**. Another 1,139 stalled. No puzzle hit the 2,000-step or
-60-second limit. There were no parse or runtime errors.
+The Python audit keeps only URLs and metadata in the benchmark manifest.
+The Web plugin sees the same clue URL that a user opens. It checks full
+arrow counts, shading restrictions, two exits per white cell and one
+connected loop. For every puzzle, the verifier compares original and
+re-encoded clues with pzprjs (`e5e9f79a`). For every solved board, it places
+the black cells and lines on the original puzzle and calls `Puzzle.check()`.
+No solver answers or uniqueness assumptions enter the deductions.
 
-| Grid area, including clues |              Solved |       Rate |      Median |          P95 |
-| -------------------------- | ------------------: | ---------: | ----------: | -----------: |
-| Under 150 cells            |     22,629 / 23,415 |     96.64% |     2.87 ms |     17.78 ms |
-| 150–499 cells              |       1,821 / 2,132 |     85.41% |    23.51 ms |    204.69 ms |
-| 500 cells or more          |            90 / 132 |     68.18% |   164.82 ms |    684.97 ms |
-| **All boards**             | **24,540 / 25,679** | **95.56%** | **3.07 ms** | **39.75 ms** |
+## Results on 2026-12-31
 
-The inventory is concentrated on small boards. Large boards are harder
-and the 500+ group has only 132 examples. The total time was 294.60 seconds
-on an Apple M3 Pro with Node 24.13.1 and telemetry off. Mean time was
-11.47 ms and P99 was 159.75 ms. Percentiles use nearest ranks across all
-attempts, including stalls. These are local CLI timings for parsing, solving
-and checking the final state. The browser also transfers steps from a worker
-and renders the timeline. Other tests and independent validation ran during
-part of this benchmark, so elapsed times can vary.
+**25,534 / 25,656 (99.52%)** were solved and independently verified.
+122 stalled. There were no rejected answers, clue mismatches, runtime
+errors, timeouts or step-limit exits.
 
-The dataset has no reference solutions. The Web completion checker verifies
-every full arrow, the shading restrictions, two exits at each white cell and
-a single connected loop. A separate run used the local pzprjs build
-(checkout `e5e9f79a`) to compare clue positions, numbers and directions,
-then load the black cells and line segments into the original board and call
-`Puzzle.check()`. All 24,540 completed boards passed. No clue mismatches or
-rejected solutions were observed. This checks validity, without testing
-uniqueness. An unresolved puzzle may still have a solution.
+| Grid area, including clues |          Solved |   Rate |    Median |          P95 |          P99 |
+| -------------------------- | --------------: | -----: | --------: | -----------: | -----------: |
+| Under 150 cells            | 23,345 / 23,391 | 99.80% |   3.16 ms |     25.11 ms |    130.49 ms |
+| 150–499 cells              |   2,070 / 2,131 | 97.14% |  30.71 ms |  1,277.00 ms |  6,073.57 ms |
+| 500 cells or more          |       119 / 134 | 88.81% | 287.91 ms | 12,839.35 ms | 57,759.11 ms |
+| **All boards**             | 25,534 / 25,656 | 99.52% |   3.43 ms |     65.32 ms |    644.17 ms |
 
-### Strong inference work
+The inventory is concentrated on small boards. The 10 × 10 group reached
+18,967 / 18,995 (99.85%). The 17 × 17 group reached 630 / 668 (94.31%). The largest
+size band has only 134 examples. Expect more stalls and long runs there.
 
-On a fixed-seed reservoir sample of 1,000 puzzles, 212 finished using only
-direct rules and another 738 finished with at least one strong deduction.
-The remaining 50 stalled. The sample includes 709 boards of size 10 × 10.
-The 14 public examples are selected for variety and replay testing. Use
-the full inventory for the overall solve rate.
+The first version (`c41fa22`) solved 24,540 of the 25,654 eligible puzzles
+it could import (95.66%). Of its 1,114 stalls on those boards, the new rules
+resolved 992 (89.05%). Both newly supported long strips solved.
+A run before the final wide and paired arrow comparisons solved 25,516 of
+25,656. Those comparisons added 18 solutions.
 
-The sample took 8.44 seconds with summary telemetry enabled (2.68 ms
-median, 34.21 ms P95). Strong inference produced 6,074 mainline steps from
-115,221 probes. Those probes took 4.61 seconds and used 763,086 direct
-trial steps. Only the branches supporting a selected mainline step are
-retained for replay. The CLI report aggregates the costs without retaining
-the full timeline.
+Of the finished boards, 4,979 needed only direct deductions, 19,609 used
+single-level inference and 946 used at least one nested proof. These
+counts describe the proofs produced in the default rule order.
+
+### Timing and scope
+
+The run used six independent Node 24.13.1 processes on an Apple M3 Pro.
+Each handled a disjoint part of the inventory. Per-puzzle times include
+parsing, Web rule execution, proof construction and final completion checks.
+They exclude pzprjs, output and browser rendering. Percentiles use nearest
+ranks over all attempts, including stalls. Mean time was 48.88 ms. The
+slowest successful solve took 21.09 seconds. The longest attempt
+took 86.03 seconds. Parallel load and other local activity affect timings.
+
+The verifier uses the same 120-second solve budget as the browser and
+a 4,000-step guard. The Masyu and Yajilin strong rules both allow 300
+binary candidates, 100 outer trial steps and a 30-second budget per strong
+invocation. Yajilin also compares arrow placements and can prove up to
+24 local deductions per outer trial. Each local branch stops after 48
+direct steps. Limits are checked between units of work. A branch reaching
+its limit stays possible. See the [technique guide](techniques/yajilin.md)
+for worked examples and replay instructions.
 
 ## Reproduce locally
 
 Run from the root of `puzzlekit-web` after installing dependencies. The
-first command only needs the public examples. The others expect the sibling
-`puzzlekit-dataset` checkout. Generated inputs and reports stay out of Git.
+16 public examples include #488 for nested proofs and #7001 for paired
+arrows. They are selected for replay, so use the full inventory for rates.
 
 ```bash
 pnpm benchmark:solve --dataset dataset/public/yajilin.json
 
+# Optional fixed-seed sample, before uniqueness filtering
 pnpm exec tsx scripts/sample-yajilin.ts 1000 20261231
 pnpm benchmark:solve --dataset dataset/private/yajilin.json
 
+# Complete inventory and offline selection
 pnpm exec tsx scripts/sample-yajilin.ts all
-pnpm benchmark:solve --dataset benchmark-results/yajilin-all.json --telemetry off
+../puzzlekit/.venv/bin/python scripts/classify-yajilin.py
+
+# Web benchmark with per-rule and inference telemetry
+pnpm benchmark:solve --dataset benchmark-results/yajilin-unique.json --max-steps 4000 --timeout-ms 120000
+
+# Independently verify all answers and write per-puzzle timings
+pnpm exec tsx scripts/verify-yajilin.ts benchmark-results/yajilin-unique.json benchmark-results/yajilin-verified.tsv
 ```
 
-The sample script writes `dataset/private/yajilin.json`. Full mode writes
-`benchmark-results/yajilin-all.json` so it will not be picked up by a
-routine benchmark scan. See `summary.txt` and `puzzles.tsv` under
-`benchmark-results/<dataset-id>/<timestamp>/`. Use the default summary
-telemetry for `rule-attempts.tsv` and `strong-inference.tsv`. To replay
-a result, paste its `source_url` into **Solver → Open Puzzle**.
+Sampling expects the sibling `puzzlekit-dataset` checkout. The audit needs
+Python 3.10+ with the Rust-backed PuzzleKit package installed. It writes
+`benchmark-results/yajilin-audit.tsv` and `yajilin-unique.json`. The last
+command needs Node 24+ and a built pzprjs checkout. Set `PUZZLEKIT_PZPRJS`
+to replace the default `../pzprjs/dist/js/pzpr.js`. It runs sequentially.
+To parallelize it, partition the same manifest by ID and concatenate the
+output rows with a single header.
 
-For the optional independent check, use a built pzprjs checkout with
-Node 24. The default library is `../pzprjs/dist/js/pzpr.js`. Set
-`PUZZLEKIT_PZPRJS` to an alternative built JavaScript file if needed.
-
-```bash
-pnpm exec tsx scripts/verify-yajilin.ts benchmark-results/yajilin-all.json
-```
+See `summary.txt`, `puzzles.tsv`, `rule-attempts.tsv` and
+`strong-inference.tsv` under `benchmark-results/<dataset-id>/<timestamp>/`
+for the CLI benchmark. The independent verification TSV also reports
+`strong_steps`, `nested_steps`, `max_step_ms` and `verified`.
+Paste a row's `source_url` into **Solver → Open Puzzle** to replay it.

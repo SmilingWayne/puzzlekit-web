@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Open in PuzzleKit
 // @namespace    https://smilingwayne.github.io/puzzlekit-web/
-// @version      1.1.0
+// @version      1.2.0
 // @description  Open the original Slitherlink, Masyu or Yajilin puzzle in a new tab.
 // @match        https://puzz.link/p?*
 // @match        https://pzplus.tck.mn/p.html?*
@@ -29,16 +29,21 @@
   const payload = location.search.slice(1).split('&')[0]
   if (payload.length > 8192) return
   const match =
-    /^(slither|mashu|yajilin(?:\/b)?)\/([1-9]\d?|100)\/([1-9]\d?|100)\/([a-z0-9.]+)(\/?)$/.exec(
+    /^(yajilin)(?:\/b)?\/([1-9]\d{0,2}|1000)\/([1-9]\d{0,2}|1000)\/([a-z0-9.-]+)(\/?)$/.exec(
+      payload,
+    ) ??
+    /^(slither|mashu)\/([1-9]\d?|100)\/([1-9]\d?|100)\/([a-z0-9.]+)$/.exec(
       payload,
     )
   if (!match) return
   const [, type, cols, rows, body] = match
   const size = Number(cols) * Number(rows)
-  if (type.startsWith('yajilin')) {
+  if (type === 'yajilin') {
+    if (Math.min(cols, rows) < 2 || size > 10000) return
     // Canonical ArrowNumber16. A final question mark gets a protective slash.
     if (body.endsWith('.') !== Boolean(match[5])) return
-    const token = /[a-z]|0\.|[1-4][0-9a-f.]|[6-9][1-9a-f][0-9a-f]/y
+    const token =
+      /[a-z]|0\.|[1-4][0-9a-f.]|[6-9][1-9a-f][0-9a-f]|-[1-4][1-9a-f][0-9a-f]{2}/y
     let pos = 0
     while (token.lastIndex < body.length) {
       const next = token.exec(body)
@@ -52,8 +57,7 @@
       }
     }
     if (pos !== size) return
-  } else if (match[5]) return
-  else if (type === 'mashu') {
+  } else if (type === 'mashu') {
     // Three base-3 cells per character, padded with zeroes.
     if (!/^[0-9a-q]+$/.test(body) || body.length !== Math.ceil(size / 3)) return
     if (parseInt(body.at(-1), 36) % 3 ** ((3 - (size % 3)) % 3)) return

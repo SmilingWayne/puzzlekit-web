@@ -129,6 +129,24 @@
       "height": 6,
       "tags": ["Small"],
       "source": "https://puzsq.logicpuzzle.app/puzzle/177163"
+    },
+    {
+      "id": "yajilin-10x10-488",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/10/10/c2322d22a22t2211b11zf12p11m",
+      "width": 10,
+      "height": 10,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/4787"
+    },
+    {
+      "id": "yajilin-10x10-7001",
+      "puzzleType": "yajilin",
+      "sourceUrl": "https://puzz.link/p?yajilin/b/10/10/x0.0.e1121d1121e0.0.e2121d2121e0.0.zb0.0.d",
+      "width": 10,
+      "height": 10,
+      "tags": ["Small"],
+      "source": "https://puzsq.logicpuzzle.app/puzzle/158216"
     }
   ]
 }

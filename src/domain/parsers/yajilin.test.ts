@@ -5,7 +5,7 @@ import { exportPuzzle } from '../exporters'
 import { createYajilinPuzzle } from '../ir/yajilin'
 import { detectPuzzle } from './detect'
 import { parsePuzzleFromUrl, encodePuzzleToUrl } from './index'
-import { parseYajilin, encodeYajilin } from './yajilin'
+import { parseYajilin, encodeYajilin, validYajilinSize } from './yajilin'
 
 describe('Yajilin URL adapter', () => {
   it('decodes row-major directions, zero, unknown counts, and non-square dimensions', () => {
@@ -36,6 +36,21 @@ describe('Yajilin URL adapter', () => {
     expect(parseYajilin(url).cells).toEqual({ '0,0': puzzle.cells['0,0'] })
   })
 
+  it('accepts long strips without expanding the 10,000-cell budget', () => {
+    expect(validYajilinSize(1000, 10)).toBe(true)
+    expect(validYajilinSize(11, 1000)).toBe(false)
+    expect(validYajilinSize(1001, 2)).toBe(false)
+    const payload = 'yajilin/1000/2/-4100' + 'z'.repeat(76) + 'w'
+    const puzzle = parsePuzzleFromUrl(payload)
+    expect(puzzle.cells['0,0'].clue).toEqual({
+      kind: 'arrow',
+      direction: 'right',
+      value: 256,
+    })
+    expect(encodeYajilin(puzzle)).toBe('https://puzz.link/p?' + payload)
+    expect(Object.keys(puzzle.lines)).toHaveLength(2998)
+  })
+
   it.each([
     'p?yajirin/v:/b/4/5/22202020p',
     'https://puzz.link/p/yajilin/b/4/5/22202020p',
@@ -56,7 +71,10 @@ describe('Yajilin URL adapter', () => {
     'yajilin/o/3/3/i',
     'yajilin/ob/3/3/i',
     'yajilin/v:custom/3/3/i',
-    'yajilin/101/3/i',
+    'yajilin/1001/2/' + 'z'.repeat(77),
+    'yajilin/1000/11/' + 'z'.repeat(423) + 'b',
+    'yajilin/3/3/h-200',
+    'yajilin/3/3/h-7100',
     'yajilin/0/3/i',
     'yajilin/3/3/h',
     'yajilin/3/3/j',

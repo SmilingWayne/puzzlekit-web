@@ -8,7 +8,7 @@ import type {
 import type { DisplaySettings } from '../solver/solverStore'
 import { playback } from '../solver/execution'
 import type { Transport } from '../solver/Player'
-import { changes, describeChange } from './changes'
+import { changes, describeChange, hasTrialEvidence } from './changes'
 export const buildBranchPuzzle = (
   details: InferenceDetails,
   branch: InferenceBranch,
@@ -24,14 +24,17 @@ export const buildBranchPuzzle = (
   return puzzle
 }
 
-type View = {
+type Cursor = {
   details: InferenceDetails
+  decisions?: RuleDiff[]
   id: string
   p: number
   playing: boolean
   settings: DisplaySettings
   jump?: number
 }
+type View = Cursor & { parent?: Cursor }
+
 // Each Yajilin decision has one stage in each surviving branch. For
 // placement trials it can already be part of the opening assumption.
 function decisionStages(branch: InferenceBranch, decisions: RuleDiff[]) {
@@ -55,7 +58,7 @@ function decisionStages(branch: InferenceBranch, decisions: RuleDiff[]) {
   })
 }
 
-export function useBranch(speed: number, decisions?: RuleDiff[]) {
+export function useBranch(speed: number, mainDecisions?: RuleDiff[]) {
   const [view, set] = useState<View>()
   const branch =
     view?.details.branches.find((b) => b.id === view.id) ??
@@ -63,6 +66,7 @@ export function useBranch(speed: number, decisions?: RuleDiff[]) {
   const sharedYajilin =
     view?.details.basePuzzle.puzzleType === 'yajilin' &&
     view.details.conclusion === 'shared-consequence'
+  const decisions = view?.decisions
   const jumps = useMemo(
     () =>
       sharedYajilin && branch && branch.status !== 'contradiction' && decisions
@@ -81,7 +85,7 @@ export function useBranch(speed: number, decisions?: RuleDiff[]) {
     if (!view) return
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !document.querySelector('[role=dialog]'))
-        set(undefined)
+        set(view.parent)
     }
     window.addEventListener('keydown', escape)
     const timer = view.playing
@@ -98,6 +102,7 @@ export function useBranch(speed: number, decisions?: RuleDiff[]) {
   const enter = (details: InferenceDetails, settings: DisplaySettings) =>
     set({
       details,
+      decisions: mainDecisions,
       id: details.defaultBranchId,
       p: 0,
       playing: false,
@@ -120,6 +125,34 @@ export function useBranch(speed: number, decisions?: RuleDiff[]) {
     ...branch.traceSteps,
   ]
   const trial = branch.traceSteps[p - 2]
+  const evidence =
+    !view.parent && view.details.kind === 'yajilin-strong'
+      ? trial?.evidence
+      : undefined
+  const inspect = evidence?.branches.length
+    ? () => {
+        const first =
+          evidence.conclusion === 'opposite-branch'
+            ? evidence.branches.find((b) => b.status === 'contradiction')
+            : evidence.branches.find((b) => b.status !== 'contradiction')
+        const id = (first ?? evidence.branches[0]).id
+        set({
+          // Pause the parent and reconstruct the trial *before* this deduction.
+          parent: { ...view, playing: false },
+          details: {
+            ...evidence,
+            kind: view.details.kind,
+            basePuzzle: buildBranchPuzzle(view.details, branch, p - 1),
+            defaultBranchId: id,
+          },
+          decisions: trial.diffs,
+          settings: view.settings,
+          id,
+          p: 0,
+          playing: false,
+        })
+      }
+    : undefined
   const selected = view.jump === undefined ? undefined : jumps[view.jump]
   const seek = (target: number, jump?: number) =>
     set({
@@ -143,7 +176,8 @@ export function useBranch(speed: number, decisions?: RuleDiff[]) {
         playing: !view.playing,
         jump: undefined,
       }),
-    back: () => set(undefined),
+    back: () => set(view.parent),
+    parentStage: view.parent?.p,
   }
   const contradiction = p === max ? branch.contradiction : undefined
   const board = {
@@ -182,6 +216,7 @@ export function useBranch(speed: number, decisions?: RuleDiff[]) {
         {view.details.branches.map((b) => (
           <option key={b.id} value={b.id}>
             {b.label} · {b.status}
+            {!view.parent && hasTrialEvidence(b) ? ' · ⑂+' : ''}
           </option>
         ))}
       </select>
@@ -233,5 +268,5 @@ export function useBranch(speed: number, decisions?: RuleDiff[]) {
       )}
     </>
   )
-  return { enter, active: { transport, board, rows, explanation } }
+  return { enter, active: { transport, board, rows, explanation, inspect } }
 }

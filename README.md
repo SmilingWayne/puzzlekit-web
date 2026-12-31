@@ -100,8 +100,10 @@ uses `../pzprjs/dist/js/pzpr.js` by default. To use a different build, set
 pnpm exec tsx scripts/verify-yajilin.ts dataset/private/yajilin.json
 ```
 
-See the [Yajilin benchmark notes](docs/YAJILIN_BENCHMARK.md) for the sample,
-solve rate, and timing results.
+See the [Yajilin benchmark notes](docs/YAJILIN_BENCHMARK.md) for the full
+unique-solution benchmark, timing percentiles and independent checks. The
+optional Python audit only selects test URLs. Browser deductions use the
+clues and replayable rule proofs alone.
 
 Useful options:
 

@@ -1,6 +1,9 @@
-import type { RuleDiff } from '../../domain/rules/types'
+import type { InferenceBranch, RuleDiff } from '../../domain/rules/types'
 import { parseCellKey, parseSectorKey } from '../../domain/ir/keys'
 import { sectors } from '../board/sectors'
+
+export const hasTrialEvidence = (branch: InferenceBranch) =>
+  branch.traceSteps.some((step) => step.evidence?.branches.length)
 
 function label(diff: RuleDiff) {
   if (diff.kind === 'edge' || diff.kind === 'line') {

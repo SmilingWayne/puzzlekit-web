@@ -1,3 +1,4 @@
+import { makeScout } from './scout'
 import type { PuzzleIR } from '../../ir/types'
 import { notifyStrongInferenceCompleted } from '../engine'
 import type {
@@ -15,11 +16,12 @@ import {
   asDiff,
   readBoard,
   type Board,
+  type Ray,
   type Change,
   type Deduction,
 } from './board'
 import { deductions } from './deductions'
-import { placements } from './placements'
+import { jointPlacements, placements } from './placements'
 
 function highlights(board: Board, focus: number[]) {
   return {
@@ -63,16 +65,31 @@ const direct: Rule[] = deductions.map(({ id, name, find }) => ({
 
 type Trial = {
   values: Board['values']
-  steps: { rule: (typeof deductions)[number]; result: Deduction }[]
+  steps: {
+    rule: Pick<Rule, 'id' | 'name'>
+    result: Deduction
+    evidence?: TrialTraceStep['evidence']
+  }[]
   conflict?: Deduction
   exhausted?: boolean
 }
 
-// Only deterministic rules run inside a branch. Hitting a budget is never
-// evidence of impossibility. Keep numeric steps until a proof is selected.
+// A probe only runs direct deductions. We can resume an outer trial with a
+// proven local conclusion. Its evidence is a leaf: it cannot start more probes.
+const OUTER_STEPS = 100
+const LOCAL_STEPS = 48
+const MAX_CANDIDATES = 300
+const MAX_STRONG_MS = 30_000
+const MAX_LOCAL_PROOFS = 24
+
 function probe(board: Board, assumptions: Change[], budget: number): Trial {
   const trial: Trial = { values: board.values.slice(), steps: [] }
   for (const [id, mark] of assumptions) trial.values[id] = mark
+  settle(board, trial, budget)
+  return trial
+}
+
+function settle(board: Board, trial: Trial, budget: number) {
   const fork = { ...board, values: trial.values }
   while (trial.steps.length < budget) {
     let advanced = false
@@ -134,7 +151,8 @@ function branch(
           : 'unresolved',
     traceSteps:
       trial?.steps.map(
-        ({ rule, result }): TrialTraceStep => ({
+        ({ rule, result, evidence }): TrialTraceStep => ({
+          evidence,
           ruleId: rule.id,
           ruleName: rule.name,
           ...application(board, result),
@@ -180,6 +198,202 @@ function common(board: Board, trials: Trial[]) {
   return changes
 }
 
+type Choice = { id: number; first: Trial; second: Trial }
+type Count = { probeCount: number; trialStepCount: number }
+function impact(trial: Trial) {
+  let n = 0
+  for (const step of trial.steps) n += step.result.changes.length
+  return n
+}
+function binary(board: Board, choice: Choice, inner = false) {
+  const { id, first, second } = choice
+  const positive = id < board.size ? BLACK : LINE
+  const negative = id < board.size ? WHITE : BLANK
+  if (first.conflict || second.conflict) {
+    // Inside a trial we can exhibit one impossible option, apply its
+    // complement, then show its contradiction by direct propagation.
+    if (!inner && first.conflict && second.conflict) return null
+    const failed = first.conflict ? first : second
+    const bad = first.conflict ? positive : negative
+    const good = first.conflict ? negative : positive
+    const message =
+      'Assume ' +
+      describe(board, id, bad) +
+      '. ' +
+      failed.conflict!.message +
+      ' Therefore ' +
+      describe(board, id, good) +
+      '.'
+    const result: Deduction = { changes: [[id, good]], focus: [id], message }
+    return {
+      result,
+      evidence: {
+        branches: [
+          branch(board, 1, [[id, bad]], failed),
+          branch(board, 2, [[id, good]]),
+        ],
+        conclusion: 'opposite-branch' as const,
+      },
+    }
+  }
+  const changes = common(board, [first, second])
+  if (!changes.length) return null
+  const branches = [
+    branch(board, 1, [[id, positive]], first),
+    branch(board, 2, [[id, negative]], second),
+  ]
+  const message =
+    'Whether ' +
+    describe(board, id, positive) +
+    ' or ' +
+    describe(board, id, negative) +
+    ', both trials show that ' +
+    describe(board, ...changes[0]) +
+    (changes.length > 1
+      ? '. Both branches agree on ' + changes.length + ' decisions in total.'
+      : '.')
+  return {
+    result: { changes, message, focus: [id] },
+    evidence: { branches, conclusion: 'shared-consequence' as const },
+  }
+}
+
+function arrowProof(
+  board: Board,
+  ray: Ray,
+  options: Change[][],
+  trials: Trial[],
+  other?: Ray,
+) {
+  const changes = common(board, trials)
+  if (!changes.length) return null
+  const branches = trials.map((trial, i) =>
+    branch(board, i + 1, options[i], trial),
+  )
+  const survivors = trials.filter((t) => !t.conflict).length
+  const rays = other ? [ray, other] : [ray]
+  const clues = rays.map((r) =>
+    r.end === undefined ? [r.origin] : [r.origin, r.end],
+  )
+  const focus = clues.flat()
+  const message =
+    'Test all ' +
+    options.length +
+    (other ? ' compatible placements for ' : ' placements for ') +
+    clues
+      .map((ids) => ids.map((i) => board.labels[i]).join(' minus '))
+      .join(' and ') +
+    (survivors === 1
+      ? '. Only one avoids contradiction, so '
+      : '. In all ' + survivors + ' surviving cases, ') +
+    describe(board, ...changes[0]) +
+    '.'
+  return {
+    result: { changes, message, focus },
+    evidence: { branches, conclusion: 'shared-consequence' as const },
+  }
+}
+// Resume a non-refuted trial. Only an explicit proof can change its board.
+// A candidate suggested by the scout is always rechecked by the direct rules.
+function deepen(
+  board: Board,
+  trial: Trial,
+  order: number[],
+  count: Count,
+  limit: number,
+  scout: ReturnType<typeof makeScout>,
+  deadline: number,
+) {
+  const local = { ...board, values: trial.values }
+  const before = trial.steps.length
+  let tested = 0
+  function nextProof() {
+    if (performance.now() >= deadline) return null
+    const skip = new Set<number>()
+    for (const id of order) {
+      if (skip.has(id)) continue
+      if (local.values[id]) continue
+      if (!scout.binary(local, id)) continue
+      if (tested++ >= limit) break
+      const first = probe(
+        local,
+        [[id, id < board.size ? BLACK : LINE]],
+        LOCAL_STEPS,
+      )
+      const second = probe(
+        local,
+        [[id, id < board.size ? WHITE : BLANK]],
+        LOCAL_STEPS,
+      )
+      count.probeCount += 2
+      count.trialStepCount += first.steps.length + second.steps.length
+      const deduction = binary(local, { id, first, second }, true)
+      if (!deduction) {
+        for (const step of first.steps)
+          for (const [slot, v] of step.result.changes)
+            if (second.values[slot] && second.values[slot] !== v) skip.add(slot)
+        continue
+      }
+      return deduction
+    }
+    if (tested < limit) {
+      for (const ray of board.rays) {
+        const options = placements(local, ray)
+        if (options.length < 3 || !scout.group(local, options)) continue
+        if (tested++ >= limit) break
+        const trials = options.map((changes) =>
+          probe(local, changes, LOCAL_STEPS),
+        )
+        count.probeCount += trials.length
+        for (const t of trials) count.trialStepCount += t.steps.length
+        const proof = arrowProof(local, ray, options, trials)
+        if (proof) return proof
+      }
+    }
+    return null
+  }
+  for (
+    let round = 0;
+    round < MAX_LOCAL_PROOFS && trial.steps.length < OUTER_STEPS;
+    round++
+  ) {
+    const proof = nextProof()
+    if (!proof) break
+    trial.steps.push({ rule: strong, ...proof })
+    for (const [slot, v] of proof.result.changes) trial.values[slot] = v
+    settle(board, trial, OUTER_STEPS)
+    if (trial.conflict) break
+  }
+  count.trialStepCount += trial.steps.length - before
+}
+
+type Group = { ray: Ray; options: Change[][]; trials: Trial[] }
+
+// Prefer pairs with far-reaching consequences or a tight intersection.
+// Caps select entire questions to ask. They never truncate the answers.
+function pairedArrows(board: Board, groups: Group[]) {
+  const shortlist = groups
+    .map(({ ray, options, trials }) => ({
+      ray,
+      options,
+      score: trials.reduce((sum, t) => sum + impact(t), 0) / trials.length,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 24)
+  const pairs = []
+  for (const [i, a] of shortlist.entries()) {
+    for (const b of shortlist.slice(i + 1)) {
+      const total = a.options.length * b.options.length
+      if (total > 24) continue
+      const options = jointPlacements(board, a.options, b.options)
+      if (options.length < 2 || options.length > 16) continue
+      const score = (a.score + b.score) * (2 - options.length / total)
+      pairs.push({ first: a.ray, second: b.ray, options, score })
+    }
+  }
+  return pairs.sort((a, b) => b.score - a.score).slice(0, 20)
+}
+
 const strong: Rule = {
   id: 'yajilin-strong',
   name: 'Yajilin Strong Inference',
@@ -187,125 +401,152 @@ const strong: Rule = {
     if (ctx?.cache.has('yajilin-conflict')) return null
     const board = getBoard(puzzle, ctx)
     const slots = candidates(board)
+    if (!slots.length) return null
     const start = performance.now()
+    const deadline = start + MAX_STRONG_MS
     let candidateCount = slots.length
-    let probeCount = 0,
-      trialStepCount = 0
-    const finish = (result: RuleApplication | null) => {
+    const count: Count = { probeCount: 0, trialStepCount: 0 }
+    const finish = (proof: ReturnType<typeof binary>) => {
+      const result: RuleApplication | null = proof
+        ? {
+            ...application(board, proof.result),
+            inferenceDetails: {
+              kind: 'yajilin-strong',
+              basePuzzle: puzzle,
+              ...proof.evidence,
+              defaultBranchId: (proof.evidence.conclusion === 'opposite-branch'
+                ? proof.evidence.branches[0]
+                : proof.evidence.branches.find((b) => !b.contradiction)!
+              ).id,
+            },
+          }
+        : null
       notifyStrongInferenceCompleted(ctx, {
         ruleId: strong.id,
         ruleName: strong.name,
         candidateCount,
-        probeCount,
-        trialStepCount,
+        ...count,
         probeDurationMs: performance.now() - start,
-        outcome: result ? 'hit' : 'miss',
+        outcome: result
+          ? 'hit'
+          : performance.now() >= deadline
+            ? 'timeout'
+            : 'miss',
         producedDiffCount: result?.diffs.length ?? 0,
       })
       return result
     }
     const test = (assumptions: Change[]) => {
-      const trial = probe(board, assumptions, 64)
-      probeCount++
-      trialStepCount += trial.steps.length
+      const trial = probe(board, assumptions, OUTER_STEPS)
+      count.probeCount++
+      count.trialStepCount += trial.steps.length
       return trial
     }
+    const ranked: (Choice & { score: number })[] = []
     const cap = Math.min(160, Math.max(8, Math.floor(32000 / board.size)))
-    for (const id of slots.slice(0, cap)) {
-      const positive = id < board.size ? BLACK : LINE
-      const negative = id < board.size ? WHITE : BLANK
-      const first = test([[id, positive]])
-      const second = test([[id, negative]])
-      if (first.conflict && second.conflict) return finish(null)
-      let changes: Change[] = []
-      let branches: InferenceBranch[]
-      let message: string
-      if (first.conflict || second.conflict) {
-        const failed = first.conflict ? first : second
-        const bad = first.conflict ? positive : negative
-        const good = first.conflict ? negative : positive
-        changes.push([id, good])
-        branches = [
-          branch(board, 1, [[id, bad]], failed),
-          branch(board, 2, [[id, good]]),
-        ]
-        message =
-          'Assume ' +
-          describe(board, id, bad) +
-          '. ' +
-          failed.conflict!.message +
-          ' Therefore ' +
-          describe(board, id, good) +
-          '.'
-      } else {
-        changes = common(board, [first, second])
-        if (!changes.length) continue
-        branches = [
-          branch(board, 1, [[id, positive]], first),
-          branch(board, 2, [[id, negative]], second),
-        ]
-        message =
-          'Whether ' +
-          describe(board, id, positive) +
-          ' or ' +
-          describe(board, id, negative) +
-          ', both trials show that ' +
-          describe(board, ...changes[0]) +
-          (changes.length > 1
-            ? '. Both branches agree on ' +
-              changes.length +
-              ' decisions in total.'
-            : '.')
-      }
-      return finish({
-        ...application(board, { changes, message, focus: [id] }),
-        inferenceDetails: {
-          kind: 'yajilin-strong',
-          basePuzzle: puzzle,
-          branches,
-          defaultBranchId: branches[0].id,
-          conclusion:
-            first.conflict || second.conflict
-              ? 'opposite-branch'
-              : 'shared-consequence',
-        },
-      })
+    function compare(id: number) {
+      const first = test([[id, id < board.size ? BLACK : LINE]])
+      const second = test([[id, id < board.size ? WHITE : BLANK]])
+      if (first.conflict && second.conflict) return false
+      const choice = { id, first, second }
+      const proof = binary(board, choice)
+      if (proof) return proof
+      // Give priority to splits whose consequences reach far on both sides.
+      const a = impact(first),
+        b = impact(second)
+      ranked.push({ ...choice, score: a + b + Math.min(a, b) })
+      return null
     }
+    // Preserve the cheap first pass before trying longer case splits.
+    for (const id of slots.slice(0, cap)) {
+      const proof = compare(id)
+      if (proof === false || performance.now() >= deadline) return finish(null)
+      if (proof) return finish(proof)
+    }
+    const groups: Group[] = []
     for (const ray of board.rays.slice(0, cap)) {
+      if (performance.now() >= deadline) return finish(null)
       const options = placements(board, ray)
       if (options.length < 2) continue
       candidateCount++
       const trials = options.map(test)
-      const changes = common(board, trials)
-      if (!changes.length) continue
-      const branches = trials.map((trial, i) =>
-        branch(board, i + 1, options[i], trial),
-      )
-      const survivors = trials.filter((t) => !t.conflict).length
-      const focus = ray.end === undefined ? [ray.origin] : [ray.origin, ray.end]
-      const message =
-        'Test all ' +
-        options.length +
-        ' placements for ' +
-        focus.map((i) => board.labels[i]).join(' minus ') +
-        (survivors === 1
-          ? '. Only one avoids contradiction, so '
-          : '. In all ' + survivors + ' surviving cases, ') +
-        describe(board, ...changes[0]) +
-        '.'
-      return finish({
-        ...application(board, { changes, message, focus }),
-        inferenceDetails: {
-          kind: 'yajilin-strong',
-          basePuzzle: puzzle,
-          branches,
-          defaultBranchId: branches.find((b) => !b.contradiction)!.id,
-          conclusion: 'shared-consequence',
-        },
-      })
+      const proof = arrowProof(board, ray, options, trials)
+      if (proof) return finish(proof)
+      groups.push({ ray, options, trials })
+    }
+    for (const id of slots.slice(cap, MAX_CANDIDATES)) {
+      const proof = compare(id)
+      if (proof === false || performance.now() >= deadline) return finish(null)
+      if (proof) return finish(proof)
+    }
+    // Once single probes are exhausted, reuse their consequences as hints
+    // for a second level. The two values of a cell/link occupy adjacent slots.
+    ranked.sort((a, b) => b.score - a.score)
+    const order = ranked.map((c) => c.id)
+    const implications: Change[][] = []
+    for (const { id, first, second } of ranked) {
+      const n = 2 * id + (id < board.size ? BLACK : LINE) - 1
+      implications[n] = first.steps.flatMap((step) => step.result.changes)
+      implications[n ^ 1] = second.steps.flatMap((step) => step.result.changes)
+    }
+    const scout = makeScout(board, implications)
+    for (const { ray, options, trials } of groups
+      .filter((g) => g.options.length > 2)
+      .slice(0, 15)) {
+      if (performance.now() >= deadline) return finish(null)
+      for (const trial of trials)
+        if (!trial.conflict)
+          deepen(board, trial, order, count, 40, scout, deadline)
+      const proof = arrowProof(board, ray, options, trials)
+      if (proof) return finish(proof)
+    }
+    const seen = new Set<number>()
+    let remaining = Math.min(90, Math.max(10, Math.round(15000 / board.size)))
+    for (const choice of ranked) {
+      if (performance.now() >= deadline) return finish(null)
+      if (seen.has(choice.id)) continue
+      // A fact reversed by both alternatives gives an equivalent split.
+      const { first, second } = choice
+      for (const id of order)
+        if (
+          first.values[id] &&
+          second.values[id] &&
+          first.values[id] !== second.values[id]
+        )
+          seen.add(id)
+      const lim = 24
+      const left = impact(first) > impact(second) ? first : second
+      const right = left === first ? second : first
+      deepen(board, left, order, count, lim, scout, deadline)
+      if (!left.conflict)
+        deepen(board, right, order, count, lim, scout, deadline)
+      const proof = binary(board, choice)
+      if (proof) return finish(proof)
+      if (--remaining === 0) break
+    }
+    // Compare wider stretches or a pair of short stretches only as a last
+    // resort. Neither can start a third level of inference.
+    function comparePlacements(first: Ray, options: Change[][], second?: Ray) {
+      candidateCount++
+      const trials = options.map(test)
+      for (const trial of trials)
+        if (!trial.conflict)
+          deepen(board, trial, order, count, 24, scout, deadline)
+      return arrowProof(board, first, options, trials, second)
+    }
+    for (const ray of board.rays.slice(0, cap)) {
+      if (performance.now() >= deadline) return finish(null)
+      const options = placements(board, ray, 16)
+      if (options.length <= 8) continue
+      const proof = comparePlacements(ray, options)
+      if (proof) return finish(proof)
+    }
+    for (const { first, second, options } of pairedArrows(board, groups)) {
+      if (performance.now() >= deadline) break
+      const proof = comparePlacements(first, options, second)
+      if (proof) return finish(proof)
     }
     return finish(null)
   },
 }
-
 export const getYajilinRules = (): Rule[] => [...direct, strong]

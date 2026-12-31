@@ -71,6 +71,8 @@ export type InferenceContradiction = InferenceFocus & {
 }
 
 export type TrialTraceStep = {
+  // The trial board immediately before this step supplies the base position.
+  evidence?: Pick<InferenceDetails, 'branches' | 'conclusion'>
   ruleId: string
   ruleName: string
   message: string

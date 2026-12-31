@@ -17,6 +17,8 @@ describe('parsePuzzlinkDeepLink', () => {
     [SLITHER_PAYLOAD, 'slitherlink', 10, 10],
     [MASYU_PAYLOAD, 'masyu', 8, 14],
     ['yajilin/4/5/22202020p', 'yajilin', 5, 4],
+    ['yajilin/3/200/h' + '0.f0.j'.repeat(32) + '0.f0.h', 'yajilin', 200, 3],
+    ['yajilin/1000/2/-4100' + 'z'.repeat(76) + 'w', 'yajilin', 2, 1000],
     ['yajilin/b/10/10/0.p31g23l21g33f42g42l13g12p0./', 'yajilin', 10, 10],
   ])('loads canonical payload %s', (payload, pluginId, rows, cols) => {
     const result = parsePuzzlinkDeepLink(`?p=${encodeURIComponent(payload)}`)
@@ -34,6 +36,9 @@ describe('parsePuzzlinkDeepLink', () => {
   it.each([
     '?p=',
     '?p=yajilin/o/4/5/22202020p',
+    '?p=mashu/101/3/' + '0'.repeat(101),
+    '?p=yajilin/1000/11/' + 'z'.repeat(423) + 'b',
+    '?p=yajilin/1001/2/' + 'z'.repeat(77),
     '?p=yajilin/4/5/22202020p0.',
     '?p=yajilin/4/5/22202020hh',
     '?p=mashu/b/3/3/000',

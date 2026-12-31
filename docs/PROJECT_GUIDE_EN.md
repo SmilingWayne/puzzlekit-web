@@ -222,7 +222,7 @@ For targeted work:
 - Masyu rules: start at `docs/MASYU_AGENT_BRIEF.md`, then inspect `src/domain/rules/masyu/rules.ts`.
 - Rule documentation: follow `docs/RULE_DOCUMENTATION_AGENT_WORKFLOW.md`.
 - Workspace UI work: inspect the relevant `src/features/*` component plus page tests.
-- Yajilin rules: start at `src/domain/rules/yajilin/rules.ts`. Preserve the distinction between undecided cells and known white cells awaiting lines.
+- Yajilin rules: start at `src/domain/rules/yajilin/rules.ts`. Preserve the distinction between undecided cells and known white cells awaiting lines. Inner comparisons store their own branches in `TrialTraceStep.evidence`. Rebuild the parent trial immediately before the recorded stage when inspecting this evidence. The scratch values in `scout.ts` are only for candidate selection.
 - Benchmark work: read `src/domain/benchmark/runner.ts` and `scripts/benchmark-solve.ts`.
 - Historical Masyu plans: check `docs/legacy/` only when old design context is useful.
 

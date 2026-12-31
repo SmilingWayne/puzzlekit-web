@@ -8,10 +8,12 @@ import {
   revertRuleDiffs,
   runNextRule,
 } from '../engine'
-import type { RuleStep } from '../types'
-import { readBoard } from './board'
+import type { PuzzleIR } from '../../ir/types'
+import type { RuleDiff, RuleStep, TrialTraceStep } from '../types'
+import { deductions } from './deductions'
+import { asDiff, readBoard, BLACK, WHITE } from './board'
 import { analyzeYajilinCompletion } from './completion'
-import { placements } from './placements'
+import { jointPlacements, placements } from './placements'
 import { getYajilinRules } from './rules'
 
 const rules = getYajilinRules()
@@ -78,8 +80,42 @@ describe('Yajilin direct deductions', () => {
   it('drops the entire placement set when more than eight would be needed', () => {
     const b = readBoard(parseYajilin('yajilin/10/2/41s'))
     expect(placements(b, b.rays[0])).toEqual([])
+    expect(placements(b, b.rays[0], 16)).toHaveLength(9)
+    const many = readBoard(parseYajilin('yajilin/10/2/42s'))
+    expect(placements(many, many.rays[0], 16)).toEqual([])
     const small = readBoard(parseYajilin('yajilin/5/2/42i'))
     expect(placements(small, small.rays[0])).toHaveLength(3)
+  })
+  it('retains all compatible assignments across parallel and crossing stretches', () => {
+    const b = readBoard(createYajilinPuzzle(4, 4))
+    const pair = (cells: number[]) =>
+      placements(b, { origin: 15, count: 1, cells })
+    expect(jointPlacements(b, pair([0, 1]), pair([4, 5]))).toEqual([
+      [
+        [0, BLACK],
+        [1, WHITE],
+        [4, WHITE],
+        [5, BLACK],
+      ],
+      [
+        [0, WHITE],
+        [1, BLACK],
+        [4, BLACK],
+        [5, WHITE],
+      ],
+    ])
+    expect(jointPlacements(b, pair([0, 1]), pair([1, 5]))).toEqual([
+      [
+        [0, BLACK],
+        [1, WHITE],
+        [5, BLACK],
+      ],
+      [
+        [0, WHITE],
+        [1, BLACK],
+        [5, WHITE],
+      ],
+    ])
   })
 })
 
@@ -110,6 +146,80 @@ describe('Yajilin terminal checks', () => {
   })
 })
 
+// Verify proofs from the recorded assumptions alone. No scout or second
+// invocation of strong inference may be needed to justify a trial move.
+function checkProof(
+  base: PuzzleIR,
+  proof: NonNullable<TrialTraceStep['evidence']>,
+  conclusion: RuleDiff[],
+  inner = false,
+) {
+  const b = readBoard(base)
+  const options = proof.branches.map((branch) => branch.initialDiffs)
+  const [first, second] = options
+  if (first.length === 1) {
+    expect(options).toHaveLength(2)
+    const diff = first[0]
+    const slot = b.keys.indexOf(
+      diff.kind === 'cell'
+        ? diff.cellKey
+        : diff.kind === 'line'
+          ? diff.lineKey
+          : '',
+    )
+    expect(b.values[slot]).toBe(0)
+    expect([first[0], second[0]]).toEqual(
+      expect.arrayContaining([asDiff(b, slot, 1), asDiff(b, slot, 2)]),
+    )
+  } else {
+    expect(options.length).toBeLessThanOrEqual(inner ? 8 : 16)
+    const singles = b.rays
+      .map((ray) => placements(b, ray, inner ? 8 : 16))
+      .filter((group) => group.length)
+    const short = singles.filter((g) => g.length <= 8)
+    const pairs = inner
+      ? []
+      : short.flatMap((left) =>
+          short
+            .filter((right) => right !== left)
+            .map((right) => jointPlacements(b, left, right)),
+        )
+    const possible = [...singles, ...pairs].map((group) =>
+      group.map((option) => option.map((change) => asDiff(b, ...change))),
+    )
+    expect(possible).toContainEqual(options)
+  }
+  expect(proof.branches.some((branch) => !branch.contradiction)).toBe(true)
+  let nested = 0
+  for (const branch of proof.branches) {
+    expect(branch.traceSteps.length).toBeLessThanOrEqual(inner ? 48 : 100)
+    let state = applyRuleDiffs(base, branch.initialDiffs)
+    for (const trial of branch.traceSteps) {
+      if (trial.evidence) {
+        expect(inner).toBe(false)
+        expect(trial.ruleId).toBe('yajilin-strong')
+        checkProof(state, trial.evidence, trial.diffs, true)
+        nested++
+      } else {
+        const rule = rules.find((r) => r.id === trial.ruleId)!
+        expect(rule.id).not.toBe('yajilin-strong')
+        expect(rule.apply(state)?.diffs).toEqual(trial.diffs)
+      }
+      state = applyRuleDiffs(state, trial.diffs)
+    }
+    if (branch.contradiction) {
+      expect(branch.status).toBe('contradiction')
+      const board = readBoard(state)
+      const conflict = deductions.map((rule) => rule.find(board)).find(Boolean)
+      expect(conflict?.conflict).toBe(branch.contradiction.kind)
+      expect(conflict?.message).toBe(branch.contradiction.message)
+    } else {
+      expect(applyRuleDiffs(state, conclusion)).toEqual(state)
+    }
+  }
+  return nested
+}
+
 describe('Yajilin proof and replay', () => {
   it.each(['yajilin-10x10-7842', 'yajilin-16x6-9027'])(
     'can replay and reverse the full trace of %s',
@@ -129,24 +239,7 @@ describe('Yajilin proof and replay', () => {
           largest = Math.max(largest, proof.branches.length)
           conclusions.add(proof.conclusion)
           expect(proof.basePuzzle).toEqual(current)
-          expect(proof.branches.some((b) => !b.contradiction)).toBe(true)
-          for (const branch of proof.branches) {
-            let state = applyRuleDiffs(proof.basePuzzle, branch.initialDiffs)
-            for (const trial of branch.traceSteps) {
-              const replay = rules
-                .find((r) => r.id === trial.ruleId)!
-                .apply(state)
-              expect(replay?.diffs).toEqual(trial.diffs)
-              state = applyRuleDiffs(state, trial.diffs)
-            }
-            if (branch.contradiction) {
-              expect(branch.status).toBe('contradiction')
-              expect(runNextRule(state, rules, 1).step).toBeNull()
-            } else {
-              // Every surviving branch must already contain the conclusion.
-              expect(applyRuleDiffs(state, step.diffs)).toEqual(state)
-            }
-          }
+          checkProof(current, proof, step.diffs)
         }
         steps.push(step)
         current = nextPuzzle
@@ -161,4 +254,63 @@ describe('Yajilin proof and replay', () => {
       expect(current).toEqual(puzzle)
     },
   )
+
+  it('replays the inner proofs of a failed color and a shared arrow conclusion', () => {
+    for (const url of [
+      'yajilin/10/10/c2322d22a22t2211b11zf12p11m',
+      'https://puzz.link/p?yajilin/10/10/c232222q31l41e41g20o11a11c11l41n',
+    ]) {
+      const initial = parseYajilin(url)
+      let current = initial
+      const steps: RuleStep[] = []
+      let nested = 0
+      for (let n = 1; n <= 100; n++) {
+        const { step, nextPuzzle } = runNextRule(current, rules, n)
+        if (!step) break
+        if (step.inferenceDetails)
+          nested += checkProof(current, step.inferenceDetails, step.diffs)
+        steps.push(step)
+        current = nextPuzzle
+      }
+      expect(nested).toBeGreaterThan(0)
+      expect(analyzeYajilinCompletion(current).status).toBe('solved')
+      expect(buildPuzzleFromSteps(initial, steps, steps.length)).toEqual(
+        current,
+      )
+      for (const step of steps.reverse())
+        current = revertRuleDiffs(current, step.diffs)
+      expect(current).toEqual(initial)
+    }
+  })
+
+  it('proves the final step of #7001 by combining both arrow counts', () => {
+    let p = parseYajilin(
+      'yajilin/b/10/10/x0.0.e1121d1121e0.0.e2121d2121e0.0.zb0.0.d',
+    )
+    for (let n = 1; n <= 42; n++) {
+      const { step, nextPuzzle } = runNextRule(p, rules, n)
+      expect(step).toBeTruthy()
+      if (n === 42) {
+        expect(step?.message).toContain(
+          '6 compatible placements for R6C9 and R6C2',
+        )
+        const proof = step!.inferenceDetails!
+        expect(proof.branches.filter((b) => b.contradiction)).toHaveLength(5)
+        checkProof(p, proof, step!.diffs)
+        expect(revertRuleDiffs(nextPuzzle, step!.diffs)).toEqual(p)
+      }
+      p = nextPuzzle
+    }
+    expect(analyzeYajilinCompletion(p).status).toBe('solved')
+  })
+
+  it('leaves a multiple-solution puzzle unresolved', () => {
+    let p = parseYajilin('yajilin/7/5/20b0.b22w0.11c')
+    for (let n = 1; n <= 100; n++) {
+      const { step, nextPuzzle } = runNextRule(p, rules, n)
+      if (!step) break
+      p = nextPuzzle
+    }
+    expect(analyzeYajilinCompletion(p).status).toBe('stalled')
+  })
 })

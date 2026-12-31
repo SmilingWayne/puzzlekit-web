@@ -1,7 +1,10 @@
-// pnpm exec tsx scripts/verify-yajilin.ts [manifest]
+// pnpm exec tsx scripts/verify-yajilin.ts [manifest] [optional TSV file]
 // Optional local oracle. PUZZLEKIT_PZPRJS points to the built pzpr.js file.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { createWriteStream } from 'node:fs'
+import { finished } from 'node:stream/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { validateBenchmarkManifest } from '../src/domain/benchmark/manifest'
@@ -82,12 +85,33 @@ const { Puzzle } = createRequire(import.meta.url)(library) as {
 }
 const native = new Puzzle()
 const rules = yajilinPlugin.getRules()
+// Timing excludes pzprjs, round trips and writing results.
+const output = process.argv[3] ? createWriteStream(process.argv[3]) : undefined
+output?.write(
+  [
+    'puzzle_id',
+    'source_url',
+    'width',
+    'height',
+    'status',
+    'step_count',
+    'duration_ms',
+    'terminal_decided_ratio',
+    'terminal_unknown_units',
+    'strong_steps',
+    'nested_steps',
+    'max_step_ms',
+    'verified',
+  ].join('\t') + '\n',
+)
 let verified = 0
 let failed = 0
 let unsolved = 0
 for (const { id, sourceUrl } of manifest.items) {
   try {
+    const parseStart = performance.now()
     let puzzle = yajilinPlugin.parse(sourceUrl)
+    const parseMs = performance.now() - parseStart
     const encoded = yajilinPlugin.encode(puzzle)
     // Compare both forms with pzprjs if the original URL was normalized.
     for (const url of new Set([encoded, sourceUrl])) {
@@ -95,21 +119,70 @@ for (const { id, sourceUrl } of manifest.items) {
       checkClues(native, puzzle)
     }
 
-    for (let step = 1; step <= 2000; step++) {
-      const result = runNextRule(puzzle, rules, step)
-      if (!result.step) break
+    const start = performance.now()
+    let steps = 0,
+      strong = 0,
+      nested = 0,
+      maxMs = 0
+    let stopped = false
+    const limit = 120_000
+    while (steps < 4000 && performance.now() - start < limit) {
+      const result = runNextRule(puzzle, rules, steps + 1)
+      if (!result.step) {
+        stopped = true
+        break
+      }
+      const step = result.step
+      maxMs = Math.max(maxMs, step.durationMs)
+      if (step.inferenceDetails) {
+        strong++
+        if (
+          step.inferenceDetails.branches.some((b) =>
+            b.traceSteps.some((s) => s.evidence),
+          )
+        )
+          nested++
+      }
+      steps++
       puzzle = result.nextPuzzle
     }
-    if (analyzePuzzleCompletion('yajilin', puzzle)?.status !== 'solved') {
-      unsolved++
-      continue
-    }
-    checkAnswer(native, puzzle)
-    verified++
+    const report = analyzePuzzleCompletion('yajilin', puzzle)!
+    const elapsed = performance.now() - start + parseMs
+    const solved = report.status === 'solved'
+    const status =
+      solved || stopped
+        ? report.status
+        : steps === 4000
+          ? 'step-capped'
+          : 'time-capped'
+    if (solved) {
+      checkAnswer(native, puzzle)
+      verified++
+    } else unsolved++
+    const ready = output?.write(
+      [
+        id,
+        sourceUrl,
+        puzzle.cols,
+        puzzle.rows,
+        status,
+        steps,
+        elapsed.toFixed(5),
+        report.stats.decidedRatio,
+        report.stats.unknownUnits,
+        strong,
+        nested,
+        maxMs.toFixed(4),
+        solved,
+      ].join('\t') + '\n',
+    )
+    // Give the stream a turn during long, otherwise synchronous runs.
+    if (output && !ready) await once(output, 'drain')
   } catch (error) {
     console.error(id, error instanceof Error ? error.message : String(error))
     failed++
   }
 }
+if (output) await finished(output.end())
 console.log({ total: manifest.items.length, verified, unsolved, failed })
 if (failed) process.exitCode = 1

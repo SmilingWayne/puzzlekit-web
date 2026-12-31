@@ -1,3 +1,4 @@
+import { validYajilinSize } from '../parsers/yajilin'
 import { PUZZLINK_MAX_GRID_SIZE } from '../parsers/puzzlink/path'
 import type { PuzzleIR } from '../ir/types'
 import { puzzleRegistry } from '../plugins/registry'
@@ -61,9 +62,9 @@ export const parsePuzzlinkDeepLink = (
   }
 
   const match =
-    /^(slither|mashu|yajilin)\/(?:b\/)?([1-9]\d*)\/([1-9]\d*)\/[0-9a-z.]+\/?$/.exec(
+    /^(yajilin)\/(?:b\/)?([1-9]\d*)\/([1-9]\d*)\/[0-9a-z.-]+\/?$/.exec(
       payload,
-    )
+    ) ?? /^(slither|mashu)\/([1-9]\d*)\/([1-9]\d*)\/[0-9a-z.]+$/.exec(payload)
   if (!match) {
     return invalid('expected canonical Slitherlink, Masyu or Yajilin data.')
   }
@@ -73,7 +74,12 @@ export const parsePuzzlinkDeepLink = (
   const rowsText = match[3]
   const cols = Number(colsText)
   const rows = Number(rowsText)
-  if (
+  if (type === 'yajilin') {
+    if (!validYajilinSize(cols, rows))
+      return invalid(
+        'Yajilin requires sides of 2 to 1000 and at most 10,000 cells.',
+      )
+  } else if (
     !Number.isSafeInteger(cols) ||
     !Number.isSafeInteger(rows) ||
     cols > PUZZLINK_DEEP_LINK_MAX_GRID_SIZE ||

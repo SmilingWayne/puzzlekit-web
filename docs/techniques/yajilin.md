@@ -91,9 +91,8 @@ must be crossed out. The highlighted route shows which crossings to count.
 compares black with white or line with cross. One contradiction forces the
 opposite choice. Otherwise the solver keeps only new decisions shared by
 both trials. If these tests make no progress it can compare all placements
-for an arrow stretch with 2 to 12 undecided cells. It uses this comparison
-only for complete sets of 2 to 8 placements that satisfy the count and
-spacing rules. It drops contradictory branches and keeps decisions common
+for an arrow stretch with 2 to 12 undecided cells. It starts with complete
+sets of 2 to 8 placements that satisfy the count and spacing rules. It drops contradictory branches and keeps decisions common
 to every remaining branch.
 
 To see a shared conclusion, solve
@@ -103,10 +102,42 @@ The two surviving trials put their black cells in different places but
 both mark R5C9 white. Choose **Jump to a shared decision** in each surviving
 branch to see when R5C9 becomes white.
 
-Each trial uses up to 64 direct steps. Trials never start extra trials. A
-branch that reaches its limit remains in the comparison. The solver also
+### Combining two arrows
+
+If the simpler comparisons stall, the solver can widen one stretch to 16
+placements or consider two short stretches together. For each placement
+of the first, keep every placement of the second that agrees on shared
+cells and avoids adjacent black cells. A choice of two stretches is skipped
+if the combined list would exceed 16 alternatives.
+
+In [this example](https://puzz.link/p?yajilin/b/10/10/x0.0.e1121d1121e0.0.e2121d2121e0.0.zb0.0.d)
+inspect the last step. Combine R6C9 with R6C2. The six remaining
+placements cover all possibilities. Five contradict the loop or an arrow
+count. In the only surviving placement R1C1 must be black. Compare each
+branch's starting board to see which black cells were assumed.
+
+### Following a proof inside a trial
+
+When these comparisons stall, a trial may need its own short proof. For
+example, open [this 10 × 10 puzzle](https://puzz.link/p?yajilin/10/10/c2322d22a22t2211b11zf12p11m).
+At step 28 choose **Inspect branches** and select the trial with R8C1 black.
+At stage 20, choose **Inspect evidence**. If R9C5 were also black, the
+arrow at R4C3 would have no space left for its two black cells. This proves
+R9C5 white **within the trial**. Choose **Back to stage** to resume that
+trial. It eventually leaves the white cell R7C4 just one exit. Return to the
+main timeline. The conclusion there is R8C1 white. The conditional move at
+R9C5 has stayed inside the proof.
+
+The solver ranks choices by how many decisions each alternative triggers.
+A quick scan uses known implications, exit counts and arrow capacity to
+suggest which comparisons to inspect. Every suggestion must be proved again
+with the actual rules before it can appear in the timeline.
+
+An outer trial has up to 100 steps, including at most 24 local proofs. Each
+inner trial uses up to 48 direct deductions and cannot start another trial.
+A branch that reaches its limit remains in the comparison. The solver also
 bounds the number of candidates it tries per step. A stalled position can
-still have a solution.
+still have a solution. No deduction assumes that the puzzle is unique.
 
 The main timeline stores cell fills and line decisions as explicit diffs.
 Each branch starts from the same board with its own assumptions. Trial moves

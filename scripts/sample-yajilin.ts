@@ -4,10 +4,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { BenchmarkDatasetItem } from '../src/domain/benchmark/types'
-import { PUZZLINK_MAX_GRID_SIZE } from '../src/domain/parsers/puzzlink/path'
 import {
   MissingYajilinArrowError,
   parseYajilin,
+  validYajilinSize,
 } from '../src/domain/parsers/yajilin'
 
 const all = process.argv[2] === 'all'
@@ -46,10 +46,7 @@ for (const { file } of shards) {
     const { id, schema, width, height, problem, source } = JSON.parse(line)
     if (schema !== 'pzpr-url')
       throw new Error(`Unexpected schema at Yajilin #${id}`)
-    if (
-      Math.min(width, height) < 2 ||
-      Math.max(width, height) > PUZZLINK_MAX_GRID_SIZE
-    ) {
+    if (!validYajilinSize(width, height)) {
       excludedSize++
       continue
     }

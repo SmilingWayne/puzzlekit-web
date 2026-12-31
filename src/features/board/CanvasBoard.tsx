@@ -20,6 +20,8 @@ import { PuzzleStatsInfoButton } from '../puzzleStats/PuzzleStatsInfoButton'
 import type { DisplaySettings } from '../solver/solverStore'
 import { BoardDisplayButton } from './BoardDisplayButton'
 
+type Viewport = 'main' | 'trial' | 'evidence'
+
 type Props = {
   puzzle: PuzzleIR
   pluginId: string
@@ -35,7 +37,7 @@ type Props = {
   inferenceDiffs?: RuleDiff[]
   inferenceDiffRole?: 'assumption' | 'conclusion'
   contradictionFocus?: InferenceFocus
-  branch?: boolean
+  viewport?: Viewport
   ariaLabel?: string
 }
 
@@ -120,7 +122,7 @@ export const CanvasBoard = ({
   inferenceDiffs = [],
   inferenceDiffRole = 'assumption',
   contradictionFocus,
-  branch = false,
+  viewport = 'main',
   ariaLabel,
 }: Props) => {
   const puzzleName = puzzleRegistry.get(pluginId)?.displayName ?? pluginId
@@ -128,18 +130,27 @@ export const CanvasBoard = ({
   const shell = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState('')
   const [fit, setFit] = useState(100)
-  const [mainZoom, setMainZoom] = useState<number>()
-  const [trialZoom, setTrialZoom] = useState<number>()
-  const manual = branch ? trialZoom : mainZoom
-  const setManual = branch ? setTrialZoom : setMainZoom
-  const pan = useRef([0, 0])
+  const strip =
+    pluginId === 'yajilin' && Math.max(puzzle.cols, puzzle.rows) > 100
+  // At Fit a 2 × 1000 strip would be a couple of pixels wide.
+  const initialZoom = strip ? 60 : undefined
+  const [levels, setLevels] = useState<Record<Viewport, number | undefined>>({
+    main: initialZoom,
+    trial: initialZoom,
+    evidence: initialZoom,
+  })
+  const setManual = (value: number | undefined) =>
+    setLevels((prev) => ({ ...prev, [viewport]: value }))
+  const zoomPercent = levels[viewport] ?? fit
+  const [scroll, setScroll] = useState([0, 0])
+  // Leaving an evidence board restores the parent trial's own zoom and pan.
+  const pan = useRef({ main: [0, 0], trial: [0, 0], evidence: [0, 0] })
   useLayoutEffect(() => {
-    if (!branch && shell.current) {
-      shell.current.scrollLeft = pan.current[0]
-      shell.current.scrollTop = pan.current[1]
+    if (shell.current) {
+      shell.current.scrollLeft = pan.current[viewport][0]
+      shell.current.scrollTop = pan.current[viewport][1]
     }
-  }, [branch])
-  const zoomPercent = manual ?? fit
+  }, [viewport])
 
   const width = useMemo(
     () => puzzle.cols * CELL_SIZE + PADDING * 2,
@@ -153,23 +164,25 @@ export const CanvasBoard = ({
     const el = shell.current
     if (!el || variant === 'surface' || typeof ResizeObserver === 'undefined')
       return
-    const observer = new ResizeObserver(([{ contentRect: r }]) =>
+    const observer = new ResizeObserver(([{ contentRect: r }]) => {
+      const percent = 100 * Math.min(r.width / width, r.height / height)
+      const precision = strip ? 10 : 1
       setFit(
-        Math.max(
-          1,
-          Math.min(
-            150,
-            Math.floor(100 * Math.min(r.width / width, r.height / height)),
-          ),
-        ),
-      ),
-    )
+        Math.min(150, Math.max(1, Math.floor(precision * percent)) / precision),
+      )
+    })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [width, height, variant])
+  }, [width, height, variant, strip])
   const zoom = zoomPercent / 100
-  const displayWidth = Math.round(width * zoom)
-  const displayHeight = Math.round(height * zoom)
+  const fullWidth = Math.max(1, Math.round(width * zoom))
+  const fullHeight = Math.max(1, Math.round(height * zoom))
+  // Retain the full scroll range but move a bounded canvas along a strip.
+  // This avoids scaling the whole 52,000px board into an 8192px bitmap.
+  const displayWidth = strip ? Math.min(fullWidth, 4096) : fullWidth
+  const displayHeight = strip ? Math.min(fullHeight, 4096) : fullHeight
+  const left = Math.min(scroll[0], fullWidth - displayWidth)
+  const top = Math.min(scroll[1], fullHeight - displayHeight)
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -192,6 +205,7 @@ export const CanvasBoard = ({
 
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.save()
+    if (strip) ctx.translate(-left * ratio, -top * ratio)
     ctx.scale(zoom * ratio, zoom * ratio)
 
     ctx.fillStyle = '#ffffff'
@@ -690,6 +704,9 @@ export const CanvasBoard = ({
 
     ctx.restore()
   }, [
+    strip,
+    left,
+    top,
     displayHeight,
     displayWidth,
     height,
@@ -708,14 +725,28 @@ export const CanvasBoard = ({
     zoom,
   ])
 
+  const canvas = (
+    <canvas
+      ref={canvasRef}
+      className="board-canvas"
+      aria-label={ariaLabel ?? `${puzzleName} solver canvas`}
+      style={{
+        width: displayWidth,
+        height: displayHeight,
+        ...(strip && { position: 'absolute', top, left }),
+      }}
+    />
+  )
+
   const surface = (
     <div
       className="board-scroll-shell"
       ref={shell}
       aria-label="Board scroll area"
       onScroll={(e) => {
-        if (!branch)
-          pan.current = [e.currentTarget.scrollLeft, e.currentTarget.scrollTop]
+        const position = [e.currentTarget.scrollLeft, e.currentTarget.scrollTop]
+        pan.current[viewport] = position
+        if (strip) setScroll(position)
       }}
       onPointerDown={(e) => {
         if (e.pointerType === 'mouse')
@@ -729,12 +760,21 @@ export const CanvasBoard = ({
           e.currentTarget.scrollBy(-e.movementX, -e.movementY)
       }}
     >
-      <canvas
-        ref={canvasRef}
-        className="board-canvas"
-        aria-label={ariaLabel ?? `${puzzleName} solver canvas`}
-        style={{ width: displayWidth, height: displayHeight }}
-      />
+      {strip ? (
+        <div
+          style={{
+            position: 'relative',
+            flex: 'none',
+            margin: 'auto',
+            width: fullWidth,
+            height: fullHeight,
+          }}
+        >
+          {canvas}
+        </div>
+      ) : (
+        canvas
+      )}
     </div>
   )
   if (variant === 'surface')
